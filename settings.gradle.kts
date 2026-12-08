@@ -20,5 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "LudoMasterPro"
 
-include(":a
-pp")
+include(":app")
