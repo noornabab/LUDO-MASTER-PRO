@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             LudoMasterApp()
         }
@@ -188,13 +187,11 @@ fun MenuScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        AppButton("🌐  ONLINE MULTIPLAYER") {
-        }
+        AppButton("🌐  ONLINE MULTIPLAYER") {}
 
         Spacer(Modifier.height(14.dp))
 
-        AppButton("🔑  PRIVATE ROOM") {
-        }
+        AppButton("🔑  PRIVATE ROOM") {}
 
         Spacer(Modifier.height(14.dp))
 
@@ -246,9 +243,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         Text("SELECT YOUR COLOR", color = Color.White)
 
         listOf("RED", "GREEN", "SKY BLUE", "YELLOW").forEach {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(
                     selected = selectedColor == it,
                     onClick = { selectedColor = it }
@@ -315,7 +310,7 @@ fun GameScreen(onBack: () -> Unit) {
 }
 
 @Composable
-fun BoardCell(label: String, color: Color) {
+fun RowScope.BoardCell(label: String, color: Color) {
     Box(
         modifier = Modifier
             .weight(1f)
