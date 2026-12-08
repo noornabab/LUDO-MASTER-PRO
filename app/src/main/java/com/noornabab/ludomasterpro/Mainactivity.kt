@@ -13,11 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 private val AppBackground = Color(0xFF101827)
 private val Gold = Color(0xFFFFD54F)
@@ -42,10 +40,14 @@ private enum class AppScreen {
 
 @Composable
 fun LudoMasterProApp() {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val voiceManager = remember {
         VoiceManager(context)
+    }
+
+    val soundManager = remember {
+        GameSoundManager(context)
     }
 
     var screen by remember {
@@ -56,11 +58,14 @@ fun LudoMasterProApp() {
         mutableStateOf(GameEngine.resetGame())
     }
 
-    var volume by remember { mutableFloatStateOf(1f) }
+    var volume by remember {
+        mutableFloatStateOf(1f)
+    }
 
-    DisposableEffect(voiceManager) {
+    DisposableEffect(Unit) {
         onDispose {
             voiceManager.release()
+            soundManager.release()
         }
     }
 
@@ -72,9 +77,10 @@ fun LudoMasterProApp() {
         }
     }
 
-    LaunchedEffect(game.voiceEnabled, volume) {
+    LaunchedEffect(game.voiceEnabled, game.soundEnabled, volume) {
         voiceManager.setEnabled(game.voiceEnabled)
         voiceManager.setVolume(volume)
+        soundManager.setEnabled(game.soundEnabled)
     }
 
     when (screen) {
@@ -94,8 +100,12 @@ fun LudoMasterProApp() {
         AppScreen.GAME -> {
             GameScreen(
                 game = game,
+
                 onRoll = { playerIndex ->
                     if (DiceManager.isActive(game, playerIndex)) {
+
+                        soundManager.diceRoll()
+
                         val next = DiceManager.roll(game)
                         game = next
 
@@ -104,62 +114,79 @@ fun LudoMasterProApp() {
                         }
                     }
                 },
+
                 onMove = { tokenIndex ->
+
                     val before = game
                     val playerIndex = before.currentPlayerIndex
-                    val oldProgress =
-                        before.currentPlayer.tokens[tokenIndex].progress
 
-                    val next = GameEngine.moveToken(
-                        before,
-                        tokenIndex
-                    )
+                    if (tokenIndex in GameEngine.legalTokens(before)) {
 
-                    if (next != before) {
-                        val movedToken =
-                            next.players[playerIndex].tokens[tokenIndex]
+                        val oldProgress =
+                            before.currentPlayer.tokens[tokenIndex].progress
 
-                        if (oldProgress == -1 &&
-                            movedToken.progress == 0
-                        ) {
-                            voiceManager.onTokenExit()
-                        }
+                        val next = GameEngine.moveToken(
+                            before,
+                            tokenIndex
+                        )
 
-                        val capturedPlayer = before.players
-                            .filterIndexed { index, _ ->
-                                index != playerIndex
-                            }
-                            .firstOrNull { oldPlayer ->
-                                val newPlayer = next.players.first {
-                                    it.color == oldPlayer.color
-                                }
+                        if (next != before) {
 
-                                oldPlayer.tokens.any { oldToken ->
-                                    oldToken.progress >= 0 &&
-                                        oldToken.progress <= 51 &&
-                                        newPlayer.tokens.any { newToken ->
-                                            newToken.id == oldToken.id &&
-                                                newToken.progress == -1
-                                        }
-                                }
+                            val movedToken =
+                                next.players[playerIndex].tokens[tokenIndex]
+
+                            if (oldProgress == -1 &&
+                                movedToken.progress == 0
+                            ) {
+                                soundManager.tokenExit()
+                                voiceManager.onTokenExit()
+                            } else {
+                                soundManager.tokenMove()
                             }
 
-                        if (capturedPlayer != null) {
-                            voiceManager.onTokenCapture(
-                                capturedPlayer.color
-                            )
-                        }
+                            val captured = before.players
+                                .filterIndexed { index, _ ->
+                                    index != playerIndex
+                                }
+                                .any { oldPlayer ->
 
-                        if (next.winner != null) {
-                            voiceManager.onWinner(next.winner!!)
-                        }
+                                    val newPlayer = next.players.first {
+                                        it.color == oldPlayer.color
+                                    }
 
-                        game = next
+                                    oldPlayer.tokens.any { oldToken ->
+                                        oldToken.progress >= 0 &&
+                                            oldToken.progress <= 51 &&
+                                            newPlayer.tokens.any { newToken ->
+                                                newToken.id == oldToken.id &&
+                                                    newToken.progress == -1
+                                            }
+                                    }
+                                }
+
+                            if (captured) {
+                                soundManager.tokenCapture()
+                                voiceManager.onTokenCapture(
+                                    before.players[playerIndex].color
+                                )
+                            }
+
+                            if (next.winner != null &&
+                                before.winner == null
+                            ) {
+                                soundManager.winner()
+                                voiceManager.onWinner(next.winner!!)
+                            }
+
+                            game = next
+                        }
                     }
                 },
+
                 onNewGame = {
                     game = GameEngine.resetGame()
                 },
+
                 onSettings = {
                     screen = AppScreen.SETTINGS
                 }
@@ -171,17 +198,22 @@ fun LudoMasterProApp() {
                 voiceEnabled = game.voiceEnabled,
                 soundEnabled = game.soundEnabled,
                 volume = volume,
+
                 onVoiceChange = {
                     game = game.copy(voiceEnabled = it)
                     voiceManager.setEnabled(it)
                 },
+
                 onSoundChange = {
                     game = game.copy(soundEnabled = it)
+                    soundManager.setEnabled(it)
                 },
+
                 onVolumeChange = {
                     volume = it
                     voiceManager.setVolume(it)
                 },
+
                 onBack = {
                     screen = AppScreen.GAME
                 }
@@ -203,10 +235,7 @@ private fun MainMenuScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            "👑",
-            fontSize = 58.sp
-        )
+        Text("👑", fontSize = 58.sp)
 
         Text(
             "LUDO MASTER PRO",
@@ -240,7 +269,7 @@ private fun MainMenuScreen(
         Spacer(Modifier.height(28.dp))
 
         Text(
-            "4 PLAYERS  •  16 TOKENS  •  4 DICE",
+            "4 PLAYERS • 16 TOKENS • 4 DICE",
             color = Color.LightGray,
             fontSize = 11.sp
         )
@@ -285,16 +314,14 @@ private fun GameScreen(
     onNewGame: () -> Unit,
     onSettings: () -> Unit
 ) {
-    val currentPlayer = game.currentPlayer
-    val legal = GameEngine.legalTokens(game)
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppBackground)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -303,7 +330,7 @@ private fun GameScreen(
             Text(
                 "LUDO MASTER PRO",
                 color = Gold,
-                fontSize = 19.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Black
             )
 
@@ -314,20 +341,23 @@ private fun GameScreen(
 
         Text(
             game.message,
-            color = currentPlayer.color.color,
-            fontSize = 16.sp,
+            color = game.currentPlayer.color.color,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
-        DicePanel(
+        // Top dice: RED and GREEN
+        DiceRow(
             game = game,
+            indices = listOf(0, 1),
             onRoll = onRoll
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
+        // Main Ludo Board
         LudoBoard(
             state = game,
             onTokenClick = onMove,
@@ -336,45 +366,25 @@ private fun GameScreen(
                 .weight(1f)
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
-        if (game.currentDice != null) {
+        // Bottom dice: SKY BLUE and YELLOW
+        DiceRow(
+            game = game,
+            indices = listOf(2, 3),
+            onRoll = onRoll
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        if (game.winner != null) {
             Text(
-                "Dice: ${game.currentDice} — নিজের গুটি নির্বাচন করুন",
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                "🏆 ${game.winner!!.title} WINNER! 🏆",
+                color = Gold,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Black
             )
-
-            Spacer(Modifier.height(5.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                (0..3).forEach { index ->
-                    val enabled = index in legal
-
-                    Button(
-                        onClick = { onMove(index) },
-                        enabled = enabled,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(2.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = currentPlayer.color.color,
-                            disabledContainerColor = Color.DarkGray
-                        )
-                    ) {
-                        Text(
-                            "গুটি ${index + 1}",
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-            }
         }
-
-        Spacer(Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -401,54 +411,26 @@ private fun GameScreen(
                 )
             }
         }
-
-        if (game.winner != null) {
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                "🏆 ${game.winner!!.title} WINNER! 🏆",
-                color = Gold,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black
-            )
-        }
     }
 }
 
 @Composable
-private fun DicePanel(
+private fun DiceRow(
     game: LudoGameState,
+    indices: List<Int>,
     onRoll: (Int) -> Unit
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            (0..1).forEach { index ->
-                PlayerDice(
-                    game = game,
-                    index = index,
-                    modifier = Modifier.weight(1f),
-                    onRoll = onRoll
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            (2..3).forEach { index ->
-                PlayerDice(
-                    game = game,
-                    index = index,
-                    modifier = Modifier.weight(1f),
-                    onRoll = onRoll
-                )
-            }
+        indices.forEach { index ->
+            PlayerDice(
+                game = game,
+                index = index,
+                modifier = Modifier.weight(1f),
+                onRoll = onRoll
+            )
         }
     }
 }
@@ -464,10 +446,12 @@ private fun PlayerDice(
     val active = DiceManager.isActive(game, index)
 
     Button(
-        onClick = { onRoll(index) },
+        onClick = {
+            onRoll(index)
+        },
         enabled = active,
-        modifier = modifier.height(54.dp),
-        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(3.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = player.color.color,
@@ -475,19 +459,23 @@ private fun PlayerDice(
                 player.color.color.copy(alpha = 0.35f)
         )
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
-                player.color.title,
+                "${player.color.title} DICE",
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.Black,
+                color = Color.Black
             )
 
             Text(
                 "${DiceManager.getDiceFace(player.lastDice)} ${
                     DiceManager.getDiceLabel(game, index)
                 }",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Black
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.Black
             )
         }
     }
