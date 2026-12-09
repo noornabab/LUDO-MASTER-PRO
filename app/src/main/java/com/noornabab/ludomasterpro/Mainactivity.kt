@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -101,10 +103,7 @@ fun LudoMasterProApp() {
         val oldProgress =
             before.currentPlayer.tokens[tokenIndex].progress
 
-        val next = GameEngine.moveToken(
-            before,
-            tokenIndex
-        )
+        val next = GameEngine.moveToken(before, tokenIndex)
 
         if (next == before) {
             return@move
@@ -156,7 +155,7 @@ fun LudoMasterProApp() {
         game = next
     }
 
-    // Automatic token movement
+    // Auto move when only one token is movable
     LaunchedEffect(game.currentDice, game.currentPlayerIndex) {
 
         val current = game
@@ -205,7 +204,6 @@ fun LudoMasterProApp() {
                     if (DiceManager.isActive(game, playerIndex)) {
 
                         soundManager.diceRoll()
-
                         game = DiceManager.roll(game)
                     }
                 },
@@ -307,7 +305,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.3.1",
+            "Version 1.4.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -526,21 +524,17 @@ private fun PlayerDice(
     }
 
     var rollingFace by remember {
-        mutableStateOf<Int?>(null)
+        mutableIntStateOf(1)
     }
 
     var diceRotation by remember {
         mutableFloatStateOf(0f)
     }
 
-    var diceRotationY by remember {
-        mutableFloatStateOf(0f)
-    }
-
-    val face = if (isRolling) {
-        DiceManager.getDiceFace(rollingFace)
+    val diceValue = if (isRolling) {
+        rollingFace
     } else {
-        DiceManager.getDiceFace(player.lastDice)
+        player.lastDice ?: 1
     }
 
     Button(
@@ -557,16 +551,13 @@ private fun PlayerDice(
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
-
                     diceRotation += 90f
-                    diceRotationY += 90f
 
                     delay(
                         if (frame < 10) 45L else 85L
                     )
                 }
 
-                rollingFace = null
                 isRolling = false
 
                 onRoll(index)
@@ -575,13 +566,7 @@ private fun PlayerDice(
 
         enabled = active && !isRolling,
 
-        modifier = modifier
-            .height(68.dp)
-            .graphicsLayer {
-                rotationX = diceRotation
-                rotationY = diceRotationY
-                cameraDistance = 12f * density
-            },
+        modifier = modifier.height(76.dp),
 
         shape = RoundedCornerShape(14.dp),
 
@@ -606,18 +591,26 @@ private fun PlayerDice(
             )
 
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                verticalAlignment = Alignment.CenterVertically
             ) {
 
-                Text(
-                    text = face,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.Black
-                )
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .graphicsLayer {
+                            rotationX = diceRotation
+                            rotationY = diceRotation * 0.7f
+                            cameraDistance = 12f * density
+                        }
+                ) {
 
-                Spacer(Modifier.width(5.dp))
+                    DiceFace(
+                        value = diceValue,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Spacer(Modifier.width(6.dp))
 
                 Text(
                     if (isRolling) {
@@ -625,9 +618,87 @@ private fun PlayerDice(
                     } else {
                         DiceManager.getDiceLabel(game, index)
                     },
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.Black
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiceFace(
+    value: Int,
+    modifier: Modifier = Modifier
+) {
+
+    val dotPositions = when (value.coerceIn(1, 6)) {
+
+        1 -> listOf(
+            0.5f to 0.5f
+        )
+
+        2 -> listOf(
+            0.25f to 0.25f,
+            0.75f to 0.75f
+        )
+
+        3 -> listOf(
+            0.25f to 0.25f,
+            0.5f to 0.5f,
+            0.75f to 0.75f
+        )
+
+        4 -> listOf(
+            0.25f to 0.25f,
+            0.75f to 0.25f,
+            0.25f to 0.75f,
+            0.75f to 0.75f
+        )
+
+        5 -> listOf(
+            0.25f to 0.25f,
+            0.75f to 0.25f,
+            0.5f to 0.5f,
+            0.25f to 0.75f,
+            0.75f to 0.75f
+        )
+
+        else -> listOf(
+            0.25f to 0.2f,
+            0.75f to 0.2f,
+            0.25f to 0.5f,
+            0.75f to 0.5f,
+            0.25f to 0.8f,
+            0.75f to 0.8f
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .background(
+                Color.White,
+                RoundedCornerShape(9.dp)
+            )
+            .padding(3.dp)
+    ) {
+
+        Canvas(
+            modifier = Modifier.fillMaxSize()
+        ) {
+
+            val radius = size.minDimension * 0.095f
+
+            dotPositions.forEach { (x, y) ->
+
+                drawCircle(
+                    color = Color(0xFF151515),
+                    radius = radius,
+                    center = Offset(
+                        size.width * x,
+                        size.height * y
+                    )
                 )
             }
         }
