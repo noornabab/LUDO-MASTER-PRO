@@ -5,21 +5,34 @@ import kotlin.random.Random
 
 object DiceManager {
 
-    /**
-     * Rolls the dice for the current player only.
-     * Each player's last result is stored independently
-     * in LudoGameState.players[index].lastDice.
-     */
+    // Dice roll
     fun roll(
         state: LudoGameState,
         random: Random = Random.Default
     ): LudoGameState {
-
-        if (!GameEngine.canRoll(state)) return state
-
+        if (!isActiveTurn(state)) return state
         return GameEngine.rollDice(state, random)
     }
 
+    // Check active player
+    fun isActiveTurn(
+        state: LudoGameState
+    ): Boolean {
+        return !state.isFinished &&
+                state.currentDice == null
+    }
+
+    // Check individual player's dice
+    fun isActive(
+        state: LudoGameState,
+        playerIndex: Int
+    ): Boolean {
+        return !state.isFinished &&
+                state.currentPlayerIndex == playerIndex &&
+                state.currentDice == null
+    }
+
+    // Last dice result
     fun getLastResult(
         state: LudoGameState,
         playerIndex: Int
@@ -27,29 +40,14 @@ object DiceManager {
         return state.players.getOrNull(playerIndex)?.lastDice
     }
 
-    fun isActive(
-        state: LudoGameState,
-        playerIndex: Int
-    ): Boolean {
-        return !state.isFinished &&
-            state.currentPlayerIndex == playerIndex &&
-            state.currentDice == null
-    }
-
+    // Current dice result
     fun getCurrentResult(
         state: LudoGameState
     ): Int? {
         return state.currentDice
     }
 
-    fun getDiceLabel(
-        state: LudoGameState,
-        playerIndex: Int
-    ): String {
-        val result = getLastResult(state, playerIndex)
-        return result?.toString() ?: "-"
-    }
-
+    // Dice display
     fun getDiceFace(value: Int?): String {
         return when (value) {
             1 -> "⚀"
@@ -60,5 +58,47 @@ object DiceManager {
             6 -> "⚅"
             else -> "🎲"
         }
+    }
+
+    // Dice label for each player
+    fun getDiceLabel(
+        state: LudoGameState,
+        playerIndex: Int
+    ): String {
+        return getLastResult(state, playerIndex)?.toString() ?: "🎲"
+    }
+
+    // Legal token list
+    fun getMovableTokens(
+        state: LudoGameState
+    ): List<Int> {
+        return GameEngine.legalTokens(state)
+    }
+
+    // Automatically move when only one token is legal
+    fun shouldAutoMove(
+        state: LudoGameState
+    ): Boolean {
+        return GameEngine.legalTokens(state).size == 1
+    }
+
+    // Get the only movable token
+    fun getAutoMoveTokenIndex(
+        state: LudoGameState
+    ): Int? {
+        val tokens = GameEngine.legalTokens(state)
+
+        return if (tokens.size == 1) {
+            tokens.first()
+        } else {
+            null
+        }
+    }
+
+    // Check whether player must select a token
+    fun needsTokenSelection(
+        state: LudoGameState
+    ): Boolean {
+        return GameEngine.legalTokens(state).size > 1
     }
 }
