@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import kotlin.math.abs
 
 private val BoardBackground = Color(0xFFFFFDF5)
 private val BoardLine = Color(0xFF303030)
@@ -68,7 +67,6 @@ private val homePositions = listOf(
     )
 )
 
-// Correct player paths
 private fun tokenPosition(
     playerIndex: Int,
     tokenId: Int,
@@ -96,19 +94,15 @@ private fun tokenPosition(
 
             when (player) {
 
-                // RED: Left to center
                 PlayerColor.RED ->
                     1 + step to 7
 
-                // GREEN: Top to center
                 PlayerColor.GREEN ->
                     7 to 1 + step
 
-                // SKY BLUE: Bottom to center
                 PlayerColor.SKY_BLUE ->
                     7 to 13 - step
 
-                // YELLOW: Right to center
                 PlayerColor.YELLOW ->
                     13 - step to 7
             }
@@ -120,6 +114,8 @@ private fun tokenPosition(
 fun LudoBoard(
     state: LudoGameState,
     onTokenClick: (Int) -> Unit,
+    onTokenStepSound: () -> Unit,
+    onTokenExitSound: () -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -137,11 +133,14 @@ fun LudoBoard(
         }
     }
 
+    val latestStepSound by rememberUpdatedState(onTokenStepSound)
+    val latestExitSound by rememberUpdatedState(onTokenExitSound)
+
     val targetProgress = state.players.flatMap { player ->
         player.tokens.map { it.progress }
     }
 
-    // Animate one square at a time
+    // Animate the moving token one square at a time.
     LaunchedEffect(targetProgress) {
 
         targetProgress.forEachIndexed { index, target ->
@@ -158,7 +157,10 @@ fun LudoBoard(
                 }
 
                 current == -1 -> {
+
+                    // Token exits from home.
                     animation.snapTo(0f)
+                    latestExitSound()
                 }
 
                 target > current -> {
@@ -172,6 +174,9 @@ fun LudoBoard(
                                 easing = LinearEasing
                             )
                         )
+
+                        // Sound on every square.
+                        latestStepSound()
                     }
                 }
 
@@ -281,7 +286,7 @@ fun LudoBoard(
             }
         }
 
-        // Four colored home areas
+        // Four colored home areas.
         val homeAreas = listOf(
             Triple(0, 0, PlayerColor.RED.color),
             Triple(9, 0, PlayerColor.GREEN.color),
@@ -327,7 +332,7 @@ fun LudoBoard(
             )
         }
 
-        // Outer track
+        // Outer track.
         boardTrack.forEachIndexed { index, point ->
 
             val color = when (index) {
@@ -354,7 +359,7 @@ fun LudoBoard(
             )
         }
 
-        // Four correct home lanes
+        // Four home lanes.
         for (step in 0..5) {
 
             // RED - left
@@ -386,13 +391,12 @@ fun LudoBoard(
             )
         }
 
-        // Center four triangles
+        // Center triangles.
         val center = Offset(
             7.5f * cell,
             7.5f * cell
         )
 
-        // Top, right, bottom, left
         val centerColors = listOf(
             PlayerColor.GREEN.color,
             PlayerColor.YELLOW.color,
@@ -446,7 +450,7 @@ fun LudoBoard(
             )
         }
 
-        // Highlight movable tokens
+        // Highlight movable tokens.
         val legalTokens =
             GameEngine.legalTokens(state)
 
@@ -481,7 +485,7 @@ fun LudoBoard(
             }
         }
 
-        // Draw all 16 tokens
+        // Draw all 16 tokens.
         state.players.forEachIndexed { playerIndex, player ->
 
             player.tokens.forEach { token ->
@@ -503,7 +507,7 @@ fun LudoBoard(
                     (position.second + 0.5f) * cell
                 )
 
-                // Shadow
+                // Shadow.
                 drawCircle(
                     color = Color.Black.copy(alpha = 0.25f),
                     radius = cell * 0.39f,
@@ -513,21 +517,21 @@ fun LudoBoard(
                     )
                 )
 
-                // Main token
+                // Main token.
                 drawCircle(
                     color = player.color.color,
                     radius = cell * 0.34f,
                     center = tokenCenter
                 )
 
-                // White center
+                // White center.
                 drawCircle(
                     color = Color.White,
                     radius = cell * 0.13f,
                     center = tokenCenter
                 )
 
-                // Border
+                // Border.
                 drawCircle(
                     color = BoardLine,
                     radius = cell * 0.34f,
