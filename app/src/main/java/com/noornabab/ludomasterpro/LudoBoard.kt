@@ -1,9 +1,6 @@
 
 package com.noornabab.ludomasterpro
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,8 +15,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 private val BoardBackground = Color(0xFFFFFDF5)
 private val BoardLine = Color(0xFF303030)
@@ -39,16 +38,37 @@ private val boardTrack = listOf(
     0 to 8, 0 to 7
 )
 
-private val safeCells =
-    setOf(0, 8, 13, 21, 26, 34, 39, 47)
-
-private val homePositions = listOf(
-    listOf(2 to 2, 4 to 2, 2 to 4, 4 to 4),
-    listOf(10 to 2, 12 to 2, 10 to 4, 12 to 4),
-    listOf(2 to 10, 4 to 10, 2 to 12, 4 to 12),
-    listOf(10 to 10, 12 to 10, 10 to 12, 12 to 12)
+private val safeCells = setOf(
+    0, 8, 13, 21, 26, 34, 39, 47
 )
 
+private val homePositions = listOf(
+    // RED
+    listOf(
+        2 to 2, 4 to 2,
+        2 to 4, 4 to 4
+    ),
+
+    // GREEN
+    listOf(
+        10 to 2, 12 to 2,
+        10 to 4, 12 to 4
+    ),
+
+    // SKY BLUE
+    listOf(
+        2 to 10, 4 to 10,
+        2 to 12, 4 to 12
+    ),
+
+    // YELLOW
+    listOf(
+        10 to 10, 12 to 10,
+        10 to 12, 12 to 12
+    )
+)
+
+// Correct player paths
 private fun tokenPosition(
     playerIndex: Int,
     tokenId: Int,
@@ -58,22 +78,39 @@ private fun tokenPosition(
     val player = PlayerColor.entries[playerIndex]
 
     return when {
-        progress < 0 ->
+
+        progress == -1 ->
             homePositions[playerIndex][tokenId]
 
         progress <= 51 ->
             boardTrack[
-                GameEngine.globalPosition(player, progress)
+                GameEngine.globalPosition(
+                    player,
+                    progress
+                )
             ]
 
         else -> {
+
             val step = (progress - 52).coerceIn(0, 5)
 
             when (player) {
-                PlayerColor.RED -> 1 + step to 7
-                PlayerColor.GREEN -> 13 - step to 7
-                PlayerColor.SKY_BLUE -> 7 to 13 - step
-                PlayerColor.YELLOW -> 7 to 1 + step
+
+                // RED: Left to center
+                PlayerColor.RED ->
+                    1 + step to 7
+
+                // GREEN: Top to center
+                PlayerColor.GREEN ->
+                    7 to 1 + step
+
+                // SKY BLUE: Bottom to center
+                PlayerColor.SKY_BLUE ->
+                    7 to 13 - step
+
+                // YELLOW: Right to center
+                PlayerColor.YELLOW ->
+                    13 - step to 7
             }
         }
     }
@@ -86,9 +123,9 @@ fun LudoBoard(
     modifier: Modifier = Modifier
 ) {
 
-    // Store all 16 token animations
     val animations = remember {
         List(16) { index ->
+
             val playerIndex = index / 4
             val tokenIndex = index % 4
 
@@ -104,39 +141,42 @@ fun LudoBoard(
         player.tokens.map { it.progress }
     }
 
-    // Move one cell at a time
+    // Animate one square at a time
     LaunchedEffect(targetProgress) {
 
         targetProgress.forEachIndexed { index, target ->
 
             val animation = animations[index]
-            val current = animation.value.roundToInt()
 
-            if (current != target) {
+            val current =
+                animation.value.toInt()
 
-                when {
-                    // Captured token returns directly home
-                    target == -1 -> {
-                        animation.snapTo(-1f)
-                    }
+            when {
 
-                    // Token leaves home
-                    current == -1 -> {
-                        animation.snapTo(0f)
-                    }
+                target == -1 -> {
+                    animation.snapTo(-1f)
+                }
 
-                    // Normal movement: one cell at a time
-                    else -> {
-                        val steps = abs(target - current)
+                current == -1 -> {
+                    animation.snapTo(0f)
+                }
+
+                target > current -> {
+
+                    for (step in (current + 1)..target) {
 
                         animation.animateTo(
-                            targetValue = target.toFloat(),
+                            targetValue = step.toFloat(),
                             animationSpec = tween(
-                                durationMillis = steps * 150,
+                                durationMillis = 140,
                                 easing = LinearEasing
                             )
                         )
                     }
+                }
+
+                target < current -> {
+                    animation.snapTo(target.toFloat())
                 }
             }
         }
@@ -162,7 +202,9 @@ fun LudoBoard(
                     val legalTokens =
                         GameEngine.legalTokens(state)
 
-                    val playerIndex = state.currentPlayerIndex
+                    val playerIndex =
+                        state.currentPlayerIndex
+
                     val player = state.currentPlayer
 
                     var selectedToken: Int? = null
@@ -174,14 +216,14 @@ fun LudoBoard(
                             return@forEachIndexed
                         }
 
-                        val animatedProgress =
+                        val progress =
                             animations[playerIndex * 4 + index]
-                                .value.roundToInt()
+                                .value.toInt()
 
                         val position = tokenPosition(
                             playerIndex,
                             index,
-                            animatedProgress
+                            progress
                         )
 
                         val centerX =
@@ -239,7 +281,7 @@ fun LudoBoard(
             }
         }
 
-        // Four home areas
+        // Four colored home areas
         val homeAreas = listOf(
             Triple(0, 0, PlayerColor.RED.color),
             Triple(9, 0, PlayerColor.GREEN.color),
@@ -285,14 +327,18 @@ fun LudoBoard(
             )
         }
 
-        // Main track
+        // Outer track
         boardTrack.forEachIndexed { index, point ->
 
             val color = when (index) {
+
                 0 -> PlayerColor.RED.color
+
                 13 -> PlayerColor.GREEN.color
-                26 -> PlayerColor.SKY_BLUE.color
-                39 -> PlayerColor.YELLOW.color
+
+                26 -> PlayerColor.YELLOW.color
+
+                39 -> PlayerColor.SKY_BLUE.color
 
                 else -> if (index in safeCells) {
                     Color(0xFFFFE082)
@@ -308,63 +354,76 @@ fun LudoBoard(
             )
         }
 
-        // Four home lanes
+        // Four correct home lanes
         for (step in 0..5) {
 
+            // RED - left
             drawCell(
                 1 + step,
                 7,
                 PlayerColor.RED.color
             )
 
+            // GREEN - top
             drawCell(
-                13 - step,
                 7,
+                1 + step,
                 PlayerColor.GREEN.color
             )
 
+            // SKY BLUE - bottom
             drawCell(
                 7,
                 13 - step,
                 PlayerColor.SKY_BLUE.color
             )
 
+            // YELLOW - right
             drawCell(
+                13 - step,
                 7,
-                1 + step,
                 PlayerColor.YELLOW.color
             )
         }
 
-        // Center triangles
+        // Center four triangles
         val center = Offset(
             7.5f * cell,
             7.5f * cell
         )
 
+        // Top, right, bottom, left
         val centerColors = listOf(
-            PlayerColor.RED.color,
             PlayerColor.GREEN.color,
             PlayerColor.YELLOW.color,
-            PlayerColor.SKY_BLUE.color
+            PlayerColor.SKY_BLUE.color,
+            PlayerColor.RED.color
         )
 
         val triangles = listOf(
+
+            // Top
             listOf(
                 Offset(6 * cell, 6 * cell),
                 Offset(9 * cell, 6 * cell),
                 center
             ),
+
+            // Right
             listOf(
                 Offset(9 * cell, 6 * cell),
                 Offset(9 * cell, 9 * cell),
                 center
             ),
+
+            // Bottom
             listOf(
                 Offset(9 * cell, 9 * cell),
                 Offset(6 * cell, 9 * cell),
                 center
             ),
+
+            // Left
             listOf(
                 Offset(6 * cell, 9 * cell),
                 Offset(6 * cell, 6 * cell),
@@ -387,8 +446,9 @@ fun LudoBoard(
             )
         }
 
-        // Highlight legal tokens after dice roll
-        val legalTokens = GameEngine.legalTokens(state)
+        // Highlight movable tokens
+        val legalTokens =
+            GameEngine.legalTokens(state)
 
         if (state.currentDice != null) {
 
@@ -398,7 +458,7 @@ fun LudoBoard(
 
                     val progress =
                         animations[state.currentPlayerIndex * 4 + index]
-                            .value.roundToInt()
+                            .value.toInt()
 
                     val position = tokenPosition(
                         state.currentPlayerIndex,
@@ -429,13 +489,13 @@ fun LudoBoard(
                 val animationIndex =
                     playerIndex * 4 + token.id
 
-                val animatedProgress =
-                    animations[animationIndex].value.roundToInt()
+                val progress =
+                    animations[animationIndex].value.toInt()
 
                 val position = tokenPosition(
                     playerIndex,
                     token.id,
-                    animatedProgress
+                    progress
                 )
 
                 val tokenCenter = Offset(
@@ -453,7 +513,7 @@ fun LudoBoard(
                     )
                 )
 
-                // Main token color
+                // Main token
                 drawCircle(
                     color = player.color.color,
                     radius = cell * 0.34f,
@@ -467,7 +527,7 @@ fun LudoBoard(
                     center = tokenCenter
                 )
 
-                // Token border
+                // Border
                 drawCircle(
                     color = BoardLine,
                     radius = cell * 0.34f,
