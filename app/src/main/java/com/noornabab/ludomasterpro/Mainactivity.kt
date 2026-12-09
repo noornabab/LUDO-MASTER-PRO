@@ -58,6 +58,8 @@ fun LudoMasterProApp() {
         GameSoundManager(context)
     }
 
+    val scope = rememberCoroutineScope()
+
     var screen by remember {
         mutableStateOf(AppScreen.MENU)
     }
@@ -68,6 +70,10 @@ fun LudoMasterProApp() {
 
     var volume by remember {
         mutableFloatStateOf(1f)
+    }
+
+    var isMoving by remember {
+        mutableStateOf(false)
     }
 
     DisposableEffect(Unit) {
@@ -91,7 +97,10 @@ fun LudoMasterProApp() {
         soundManager.setEnabled(game.soundEnabled)
     }
 
+    // Move token and wait for board animation to finish.
     val performMove: (Int) -> Unit = move@{ tokenIndex ->
+
+        if (isMoving) return@move
 
         val before = game
         val playerIndex = before.currentPlayerIndex
@@ -112,11 +121,10 @@ fun LudoMasterProApp() {
         val movedToken =
             next.players[playerIndex].tokens[tokenIndex]
 
-        if (oldProgress == -1 && movedToken.progress == 0) {
-            soundManager.tokenExit()
-            voiceManager.onTokenExit()
+        val movementSteps = if (oldProgress == -1) {
+            1
         } else {
-            soundManager.tokenMove()
+            (movedToken.progress - oldProgress).coerceAtLeast(1)
         }
 
         val captured = before.players
@@ -137,30 +145,46 @@ fun LudoMasterProApp() {
                 }
             }
 
-        if (captured) {
-            soundManager.tokenCapture()
-
-            voiceManager.onTokenCapture(
-                before.players[playerIndex].color
-            )
-        }
-
         val winner = next.winner
 
-        if (winner != null && before.winner == null) {
-            soundManager.winner()
-            voiceManager.onWinner(winner)
-        }
+        isMoving = true
 
-        game = next
+        scope.launch {
+
+            // Board animation starts after this state update.
+            game = next
+
+            // Board moves one square every 140 milliseconds.
+            // Extra time allows the final animation frame to complete.
+            delay(movementSteps * 140L + 180L)
+
+            if (captured) {
+                soundManager.tokenCapture()
+
+                voiceManager.onTokenCapture(
+                    before.players[playerIndex].color
+                )
+            }
+
+            if (winner != null && before.winner == null) {
+                soundManager.winner()
+                voiceManager.onWinner(winner)
+            }
+
+            isMoving = false
+        }
     }
 
-    // Auto move when only one token is movable
-    LaunchedEffect(game.currentDice, game.currentPlayerIndex) {
+    // Auto move when only one token is movable.
+    LaunchedEffect(
+        game.currentDice,
+        game.currentPlayerIndex,
+        isMoving
+    ) {
 
         val current = game
 
-        if (current.currentDice != null) {
+        if (current.currentDice != null && !isMoving) {
 
             val autoToken =
                 DiceManager.getAutoMoveTokenIndex(current)
@@ -170,6 +194,7 @@ fun LudoMasterProApp() {
                 delay(450)
 
                 if (
+                    !isMoving &&
                     game.currentDice == current.currentDice &&
                     game.currentPlayerIndex == current.currentPlayerIndex
                 ) {
@@ -185,6 +210,7 @@ fun LudoMasterProApp() {
 
             MainMenuScreen(
                 onOfflinePlay = {
+                    isMoving = false
                     game = GameEngine.resetGame()
                     screen = AppScreen.GAME
                 },
@@ -198,10 +224,14 @@ fun LudoMasterProApp() {
 
             GameScreen(
                 game = game,
+                isMoving = isMoving,
 
                 onRoll = { playerIndex ->
 
-                    if (DiceManager.isActive(game, playerIndex)) {
+                    if (
+                        !isMoving &&
+                        DiceManager.isActive(game, playerIndex)
+                    ) {
 
                         soundManager.diceRoll()
                         game = DiceManager.roll(game)
@@ -210,8 +240,19 @@ fun LudoMasterProApp() {
 
                 onMove = performMove,
 
+                onTokenStepSound = {
+                    soundManager.tokenMove()
+                },
+
+                onTokenExitSound = {
+                    soundManager.tokenExit()
+                    voiceManager.onTokenExit()
+                },
+
                 onNewGame = {
-                    game = GameEngine.resetGame()
+                    if (!isMoving) {
+                        game = GameEngine.resetGame()
+                    }
                 },
 
                 onSettings = {
@@ -305,7 +346,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.4.0",
+            "Version 1.5.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -340,8 +381,11 @@ private fun MenuButton(
 @Composable
 private fun GameScreen(
     game: LudoGameState,
+    isMoving: Boolean,
     onRoll: (Int) -> Unit,
     onMove: (Int) -> Unit,
+    onTokenStepSound: () -> Unit,
+    onTokenExitSound: () -> Unit,
     onNewGame: () -> Unit,
     onSettings: () -> Unit
 ) {
@@ -412,11 +456,21 @@ private fun GameScreen(
             )
         }
 
+        if (isMoving) {
+            Text(
+                "গুটি চলছে...",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
         Spacer(Modifier.height(5.dp))
 
         DiceRow(
             game = game,
             indices = listOf(0, 1),
+            isMoving = isMoving,
             onRoll = onRoll
         )
 
@@ -425,6 +479,8 @@ private fun GameScreen(
         LudoBoard(
             state = game,
             onTokenClick = onMove,
+            onTokenStepSound = onTokenStepSound,
+            onTokenExitSound = onTokenExitSound,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
@@ -435,6 +491,7 @@ private fun GameScreen(
         DiceRow(
             game = game,
             indices = listOf(2, 3),
+            isMoving = isMoving,
             onRoll = onRoll
         )
 
@@ -464,6 +521,7 @@ private fun GameScreen(
 
             Button(
                 onClick = onNewGame,
+                enabled = !isMoving,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Gold
@@ -483,6 +541,7 @@ private fun GameScreen(
 private fun DiceRow(
     game: LudoGameState,
     indices: List<Int>,
+    isMoving: Boolean,
     onRoll: (Int) -> Unit
 ) {
 
@@ -498,6 +557,7 @@ private fun DiceRow(
                 PlayerDice(
                     game = game,
                     index = index,
+                    isMoving = isMoving,
                     modifier = Modifier.weight(1f),
                     onRoll = onRoll
                 )
@@ -510,6 +570,7 @@ private fun DiceRow(
 private fun PlayerDice(
     game: LudoGameState,
     index: Int,
+    isMoving: Boolean,
     modifier: Modifier,
     onRoll: (Int) -> Unit
 ) {
@@ -540,7 +601,7 @@ private fun PlayerDice(
     Button(
         onClick = {
 
-            if (!active || isRolling) {
+            if (!active || isRolling || isMoving) {
                 return@Button
             }
 
@@ -560,11 +621,13 @@ private fun PlayerDice(
 
                 isRolling = false
 
-                onRoll(index)
+                if (!isMoving) {
+                    onRoll(index)
+                }
             }
         },
 
-        enabled = active && !isRolling,
+        enabled = active && !isRolling && !isMoving,
 
         modifier = modifier.height(76.dp),
 
