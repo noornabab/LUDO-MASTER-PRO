@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class AppScreen {
     MENU,
+    SETUP,
     GAME,
     SETTINGS
 }
@@ -72,6 +73,10 @@ fun LudoMasterProApp() {
         mutableStateOf(AppScreen.MENU)
     }
 
+    var settingsReturnScreen by remember {
+        mutableStateOf(AppScreen.MENU)
+    }
+
     var game by remember {
         mutableStateOf(GameEngine.resetGame())
     }
@@ -92,9 +97,11 @@ fun LudoMasterProApp() {
     }
 
     BackHandler(enabled = screen != AppScreen.MENU) {
+
         screen = when (screen) {
             AppScreen.GAME -> AppScreen.MENU
-            AppScreen.SETTINGS -> AppScreen.GAME
+            AppScreen.SETUP -> AppScreen.MENU
+            AppScreen.SETTINGS -> settingsReturnScreen
             AppScreen.MENU -> AppScreen.MENU
         }
     }
@@ -211,13 +218,27 @@ fun LudoMasterProApp() {
         AppScreen.MENU -> {
 
             MainMenuScreen(
-                onOfflinePlay = {
-                    isMoving = false
-                    game = GameEngine.resetGame()
-                    screen = AppScreen.GAME
+                onPlay = {
+                    screen = AppScreen.SETUP
                 },
                 onSettings = {
+                    settingsReturnScreen = AppScreen.MENU
                     screen = AppScreen.SETTINGS
+                }
+            )
+        }
+
+        AppScreen.SETUP -> {
+
+            PlayerSetupScreen(
+                onBack = {
+                    screen = AppScreen.MENU
+                },
+                onStart = { selectedColors ->
+
+                    isMoving = false
+                    game = GameEngine.resetGame(selectedColors)
+                    screen = AppScreen.GAME
                 }
             )
         }
@@ -252,11 +273,12 @@ fun LudoMasterProApp() {
 
                 onNewGame = {
                     if (!isMoving) {
-                        game = GameEngine.resetGame()
+                        screen = AppScreen.SETUP
                     }
                 },
 
                 onSettings = {
+                    settingsReturnScreen = AppScreen.GAME
                     screen = AppScreen.SETTINGS
                 }
             )
@@ -285,7 +307,7 @@ fun LudoMasterProApp() {
                 },
 
                 onBack = {
-                    screen = AppScreen.GAME
+                    screen = settingsReturnScreen
                 }
             )
         }
@@ -294,7 +316,7 @@ fun LudoMasterProApp() {
 
 @Composable
 private fun MainMenuScreen(
-    onOfflinePlay: () -> Unit,
+    onPlay: () -> Unit,
     onSettings: () -> Unit
 ) {
 
@@ -325,9 +347,9 @@ private fun MainMenuScreen(
         Spacer(Modifier.height(38.dp))
 
         MenuButton(
-            title = "OFFLINE PLAY",
+            title = "PLAY GAME",
             color = Color(0xFF20A464),
-            onClick = onOfflinePlay
+            onClick = onPlay
         )
 
         Spacer(Modifier.height(12.dp))
@@ -341,13 +363,13 @@ private fun MainMenuScreen(
         Spacer(Modifier.height(28.dp))
 
         Text(
-            "4 PLAYERS • 16 TOKENS • 4 DICE",
+            "2–4 PLAYERS • 16 TOKENS • 4 COLORS",
             color = Color.LightGray,
             fontSize = 11.sp
         )
 
         Text(
-            "Version 1.7.1",
+            "Version 1.8.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -376,6 +398,239 @@ private fun MenuButton(
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp
         )
+    }
+}
+
+@Composable
+private fun PlayerSetupScreen(
+    onBack: () -> Unit,
+    onStart: (List<PlayerColor>) -> Unit
+) {
+
+    var playerCount by remember {
+        mutableIntStateOf(4)
+    }
+
+    var selectedColors by remember {
+        mutableStateOf(PlayerColor.entries)
+    }
+
+    val colors = PlayerColor.entries
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppBackground)
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            TextButton(onClick = onBack) {
+                Text("← BACK", color = Color.White)
+            }
+
+            Text(
+                "GAME SETUP",
+                color = Gold,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black
+            )
+
+            Spacer(Modifier.width(48.dp))
+        }
+
+        Spacer(Modifier.height(30.dp))
+
+        Text(
+            "SELECT PLAYERS",
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+
+            listOf(2, 3, 4).forEach { count ->
+
+                val selected = playerCount == count
+
+                Button(
+                    onClick = {
+
+                        playerCount = count
+
+                        val retained =
+                            selectedColors.take(count).toMutableList()
+
+                        colors.forEach { color ->
+                            if (
+                                retained.size < count &&
+                                color !in retained
+                            ) {
+                                retained.add(color)
+                            }
+                        }
+
+                        selectedColors = retained
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(55.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) {
+                            Gold
+                        } else {
+                            Color(0xFF34445E)
+                        }
+                    )
+                ) {
+
+                    Text(
+                        "$count PLAYERS",
+                        color = if (selected) {
+                            Color.Black
+                        } else {
+                            Color.White
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(30.dp))
+
+        Text(
+            "SELECT PLAYER COLORS",
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "নির্বাচিত: ${selectedColors.size} / $playerCount",
+            color = Gold,
+            fontSize = 13.sp
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        colors.forEach { color ->
+
+            val selected = color in selectedColors
+
+            val colorValue = color.color
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selected) {
+                        Color(0xFF29384D)
+                    } else {
+                        Color(0xFF1B2638)
+                    }
+                ),
+                border = if (selected) {
+                    androidx.compose.foundation.BorderStroke(
+                        2.dp,
+                        colorValue
+                    )
+                } else {
+                    null
+                },
+                onClick = {
+
+                    if (selected) {
+
+                        if (selectedColors.size > 2) {
+                            selectedColors =
+                                selectedColors.filter { it != color }
+                        }
+
+                    } else {
+
+                        if (selectedColors.size < playerCount) {
+                            selectedColors =
+                                selectedColors + color
+                        }
+                    }
+                }
+            ) {
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(colorValue)
+                    )
+
+                    Spacer(Modifier.width(15.dp))
+
+                    Text(
+                        color.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Text(
+                        if (selected) "✓ SELECTED" else "SELECT",
+                        color = if (selected) Gold else Color.LightGray,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Button(
+            onClick = {
+                onStart(selectedColors)
+            },
+            enabled = selectedColors.size == playerCount,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Gold,
+                disabledContainerColor = Color.Gray
+            )
+        ) {
+
+            Text(
+                "START GAME",
+                color = Color.Black,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -618,7 +873,7 @@ private fun PlayerDice(
 
                 isRolling = true
 
-                // Start real dice roll and sound immediately.
+                // Real dice roll and sound start immediately.
                 onRoll(index)
 
                 diceScale.animateTo(
@@ -626,7 +881,6 @@ private fun PlayerDice(
                     animationSpec = tween(100)
                 )
 
-                // 3D rolling animation.
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
