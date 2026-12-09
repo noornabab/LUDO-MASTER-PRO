@@ -8,6 +8,29 @@ object GameEngine {
     private val safeCells =
         setOf(0, 8, 13, 21, 26, 34, 39, 47)
 
+    private fun hasSpecialDiceCondition(
+        player: LudoPlayer
+    ): Boolean {
+
+        if (player.color != PlayerColor.RED &&
+            player.color != PlayerColor.YELLOW
+        ) return false
+
+        // Only one token must remain unfinished.
+        val unfinishedTokens =
+            player.tokens.filter { it.progress != 57 }
+
+        if (unfinishedTokens.size != 1) return false
+
+        val progress = unfinishedTokens.first().progress
+
+        if (progress < 0) return false
+
+        val remaining = 57 - progress
+
+        return remaining in 1..3
+    }
+
     fun rollDice(
         state: LudoGameState,
         random: Random = Random.Default
@@ -17,11 +40,63 @@ object GameEngine {
             return state
         }
 
-        // After two consecutive sixes, force a number from 1 to 5.
-        val dice = if (state.consecutiveSixes >= 2) {
-            random.nextInt(1, 6)
-        } else {
-            random.nextInt(1, 7)
+        val player = state.currentPlayer
+        val color = player.color
+
+        val specialCounts =
+            state.specialDiceRollsRemaining.toMutableMap()
+
+        val specialCondition =
+            hasSpecialDiceCondition(player)
+
+        // Activate the special rule once per qualifying situation.
+        if (specialCondition && !specialCounts.containsKey(color)) {
+            specialCounts[color] = 10
+        }
+
+        // Remove the counter if the player no longer qualifies.
+        if (!specialCondition) {
+            specialCounts.remove(color)
+        }
+
+        val specialRemaining =
+            specialCounts[color] ?: 0
+
+        val specialActive = specialRemaining > 0
+
+        // Dice probability:
+        // RED and YELLOW get more sixes.
+        // During special mode, only 4, 5 and 6 are allowed.
+        // After two consecutive sixes, 6 is blocked.
+
+        val dice = when {
+
+            state.consecutiveSixes >= 2 -> {
+                if (specialActive) {
+                    listOf(4, 5).random(random)
+                } else {
+                    random.nextInt(1, 6)
+                }
+            }
+
+            specialActive -> {
+                listOf(4, 5, 6, 6, 6).random(random)
+            }
+
+            color == PlayerColor.RED ||
+            color == PlayerColor.YELLOW -> {
+                listOf(1, 2, 3, 4, 5, 6, 6, 6).random(random)
+            }
+
+            else -> {
+                random.nextInt(1, 7)
+            }
+        }
+
+        // Count only this player's own dice rolls.
+        if (specialActive) {
+            specialCounts[color] =
+                (specialRemaining - 1).coerceAtLeast(0)
         }
 
         val sixCount = if (dice == 6) {
@@ -31,7 +106,6 @@ object GameEngine {
         }
 
         val players = state.players.toMutableList()
-        val player = players[state.currentPlayerIndex]
 
         players[state.currentPlayerIndex] =
             player.copy(lastDice = dice)
@@ -42,10 +116,16 @@ object GameEngine {
             hasRolled = true,
             isGameStarted = true,
             consecutiveSixes = sixCount,
-            message = if (state.consecutiveSixes >= 2) {
-                "${player.color.title}: $dice (তৃতীয় চাল)"
-            } else {
-                "${player.color.title}: Dice $dice"
+            specialDiceRollsRemaining = specialCounts,
+            message = when {
+                specialActive ->
+                    "${color.title}: $dice (বিশেষ Dice: ${specialCounts[color]} বাকি)"
+
+                state.consecutiveSixes >= 2 ->
+                    "${color.title}: $dice (তৃতীয় চাল)"
+
+                else ->
+                    "${color.title}: Dice $dice"
             }
         )
 
