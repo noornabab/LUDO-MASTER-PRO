@@ -12,11 +12,11 @@ object GameEngine {
         player: LudoPlayer
     ): Boolean {
 
-        if (player.color != PlayerColor.RED &&
+        if (
+            player.color != PlayerColor.RED &&
             player.color != PlayerColor.YELLOW
         ) return false
 
-        // Only one token must remain unfinished.
         val unfinishedTokens =
             player.tokens.filter { it.progress != 57 }
 
@@ -26,9 +26,7 @@ object GameEngine {
 
         if (progress < 0) return false
 
-        val remaining = 57 - progress
-
-        return remaining in 1..3
+        return (57 - progress) in 1..3
     }
 
     fun rollDice(
@@ -40,6 +38,8 @@ object GameEngine {
             return state
         }
 
+        if (state.players.isEmpty()) return state
+
         val player = state.currentPlayer
         val color = player.color
 
@@ -49,12 +49,13 @@ object GameEngine {
         val specialCondition =
             hasSpecialDiceCondition(player)
 
-        // Activate the special rule once per qualifying situation.
-        if (specialCondition && !specialCounts.containsKey(color)) {
+        if (
+            specialCondition &&
+            !specialCounts.containsKey(color)
+        ) {
             specialCounts[color] = 10
         }
 
-        // Remove the counter if the player no longer qualifies.
         if (!specialCondition) {
             specialCounts.remove(color)
         }
@@ -63,11 +64,6 @@ object GameEngine {
             specialCounts[color] ?: 0
 
         val specialActive = specialRemaining > 0
-
-        // Dice probability:
-        // RED and YELLOW get more sixes.
-        // During special mode, only 4, 5 and 6 are allowed.
-        // After two consecutive sixes, 6 is blocked.
 
         val dice = when {
 
@@ -93,7 +89,6 @@ object GameEngine {
             }
         }
 
-        // Count only this player's own dice rolls.
         if (specialActive) {
             specialCounts[color] =
                 (specialRemaining - 1).coerceAtLeast(0)
@@ -150,6 +145,9 @@ object GameEngine {
     ): List<Int> {
 
         val dice = state.currentDice ?: return emptyList()
+
+        if (state.players.isEmpty()) return emptyList()
+
         val player = state.currentPlayer
 
         return player.tokens.indices.filter { index ->
@@ -170,7 +168,9 @@ object GameEngine {
         tokenIndex: Int
     ): LudoGameState {
 
-        if (state.isFinished) return state
+        if (state.isFinished || state.players.isEmpty()) {
+            return state
+        }
 
         val dice = state.currentDice ?: return state
 
@@ -179,7 +179,7 @@ object GameEngine {
         }
 
         val playerIndex = state.currentPlayerIndex
-        val player = state.players[playerIndex]
+        val player = state.currentPlayer
 
         val oldProgress =
             player.tokens[tokenIndex].progress
@@ -210,9 +210,7 @@ object GameEngine {
 
                 for (opponentIndex in players.indices) {
 
-                    if (opponentIndex == playerIndex) {
-                        continue
-                    }
+                    if (opponentIndex == playerIndex) continue
 
                     val opponent = players[opponentIndex]
                     val opponentTokens =
@@ -286,8 +284,11 @@ object GameEngine {
         state: LudoGameState
     ): LudoGameState {
 
-        if (state.isFinished) return state
+        if (state.isFinished || state.players.isEmpty()) {
+            return state
+        }
 
+        // Only selected players participate in the turn cycle.
         val nextIndex =
             (state.currentPlayerIndex + 1) % state.players.size
 
@@ -320,14 +321,44 @@ object GameEngine {
         }?.color
     }
 
+    // Default four-player game remains available.
     fun resetGame(): LudoGameState {
-        return LudoGameState()
+        return resetGame(PlayerColor.entries)
+    }
+
+    // Start a game with selected players.
+    fun resetGame(
+        selectedColors: List<PlayerColor>
+    ): LudoGameState {
+
+        val colors = selectedColors.distinct().take(4)
+
+        val finalColors = if (colors.size in 2..4) {
+            colors
+        } else {
+            PlayerColor.entries
+        }
+
+        return LudoGameState(
+            players = finalColors.map {
+                LudoPlayer(color = it)
+            },
+            currentPlayerIndex = 0,
+            currentDice = null,
+            hasRolled = false,
+            winner = null,
+            message = "${finalColors.first().title}-এর পালা",
+            isGameStarted = false,
+            consecutiveSixes = 0,
+            specialDiceRollsRemaining = emptyMap()
+        )
     }
 
     fun canRoll(
         state: LudoGameState
     ): Boolean {
         return !state.isFinished &&
-            state.currentDice == null
+            state.currentDice == null &&
+            state.players.isNotEmpty()
     }
 }
