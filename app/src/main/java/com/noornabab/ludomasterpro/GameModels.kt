@@ -18,13 +18,17 @@ data class LudoToken(
     val id: Int,
     val progress: Int = -1
 ) {
-    val isHome: Boolean get() = progress == -1
-    val isFinished: Boolean get() = progress == 57
+    val isHome: Boolean
+        get() = progress == -1
+
+    val isFinished: Boolean
+        get() = progress == 57
 }
 
 data class LudoPlayer(
     val color: PlayerColor,
-    val tokens: List<LudoToken> = List(4) { LudoToken(it) },
+    val tokens: List<LudoToken> =
+        List(4) { LudoToken(it) },
     val lastDice: Int? = null
 )
 
@@ -33,16 +37,28 @@ data class LudoGameState(
         PlayerColor.entries.map { LudoPlayer(it) },
 
     val currentPlayerIndex: Int = 0,
+
     val currentDice: Int? = null,
+
     val hasRolled: Boolean = false,
+
     val winner: PlayerColor? = null,
+
     val message: String = "RED-এর পালা",
+
     val voiceEnabled: Boolean = true,
+
     val soundEnabled: Boolean = true,
+
     val isGameStarted: Boolean = false,
 
-    // Current player's consecutive six count
-    val consecutiveSixes: Int = 0
+    // Consecutive six counter
+    val consecutiveSixes: Int = 0,
+
+    // RED and YELLOW special dice counter
+    // Each player's own dice rolls are counted separately.
+    val specialDiceRollsRemaining:
+        Map<PlayerColor, Int> = emptyMap()
 ) {
     val currentPlayer: LudoPlayer
         get() = players[currentPlayerIndex]
@@ -52,10 +68,10 @@ data class LudoGameState(
 }
 
 data class RoomInfo(
-    val roomCode: String = "",
-    val roomName: String = "",
-    val isPrivate: Boolean = true,
-    val playerCount: Int = 4
+    val roomId: String = "",
+    val hostName: String = "",
+    val playerCount: Int = 0,
+    val isPrivate: Boolean = false
 )
 
 enum class GameMode {
