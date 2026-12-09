@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -317,7 +318,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.2.0",
+            "Version 1.3.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -396,7 +397,6 @@ private fun GameScreen(
             fontWeight = FontWeight.Bold
         )
 
-        // Consecutive six counter
         if (game.consecutiveSixes > 0) {
 
             Text(
@@ -411,7 +411,7 @@ private fun GameScreen(
             )
         }
 
-        // RED and YELLOW special dice counter
+        // Special dice counter
         if (
             (currentColor == PlayerColor.RED ||
              currentColor == PlayerColor.YELLOW) &&
@@ -538,16 +538,25 @@ private fun PlayerDice(
     }
 
     var rollingFace by remember {
-        mutableStateOf<String?>(null)
+        mutableStateOf<Int?>(null)
     }
 
-    val face = rollingFace
-        ?: DiceManager.getDiceFace(player.lastDice)
+    var rotationX by remember {
+        mutableFloatStateOf(0f)
+    }
 
-    val label = if (isRolling) {
-        "ROLLING"
+    var rotationY by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var rotationZ by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    val face = if (isRolling) {
+        DiceManager.getDiceFace(rollingFace)
     } else {
-        DiceManager.getDiceLabel(game, index)
+        DiceManager.getDiceFace(player.lastDice)
     }
 
     Button(
@@ -561,15 +570,18 @@ private fun PlayerDice(
 
                 isRolling = true
 
-                // Dice animation
-                repeat(10) {
+                // 3D Dice rotation animation
+                repeat(14) { frame ->
 
-                    rollingFace =
-                        DiceManager.getDiceFace(
-                            Random.nextInt(1, 7)
-                        )
+                    rollingFace = Random.nextInt(1, 7)
 
-                    delay(65)
+                    rotationX += 90f
+                    rotationY += 90f
+                    rotationZ += 45f
+
+                    delay(
+                        if (frame < 10) 45L else 85L
+                    )
                 }
 
                 rollingFace = null
@@ -579,10 +591,22 @@ private fun PlayerDice(
                 onRoll(index)
             }
         },
+
         enabled = active && !isRolling,
-        modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(3.dp),
+
+        modifier = modifier
+            .height(68.dp)
+            .graphicsLayer {
+                rotationX = this@PlayerDice.rotationX
+                rotationY = this@PlayerDice.rotationY
+                rotationZ = this@PlayerDice.rotationZ
+                cameraDistance = 12f * density
+            },
+
+        shape = RoundedCornerShape(14.dp),
+
+        contentPadding = PaddingValues(4.dp),
+
         colors = ButtonDefaults.buttonColors(
             containerColor = player.color.color,
             disabledContainerColor =
@@ -601,12 +625,31 @@ private fun PlayerDice(
                 color = Color.Black
             )
 
-            Text(
-                "$face $label",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.Black
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+
+                Text(
+                    text = face,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Black
+                )
+
+                Spacer(Modifier.width(5.dp))
+
+                Text(
+                    if (isRolling) {
+                        "ROLLING"
+                    } else {
+                        DiceManager.getDiceLabel(game, index)
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.Black
+                )
+            }
         }
     }
 }
