@@ -5,7 +5,8 @@ import kotlin.random.Random
 
 object GameEngine {
 
-    private val safeCells = setOf(0, 8, 13, 21, 26, 34, 39, 47)
+    private val safeCells =
+        setOf(0, 8, 13, 21, 26, 34, 39, 47)
 
     fun rollDice(
         state: LudoGameState,
@@ -16,7 +17,19 @@ object GameEngine {
             return state
         }
 
-        val dice = random.nextInt(1, 7)
+        // After two consecutive sixes, force a number from 1 to 5.
+        val dice = if (state.consecutiveSixes >= 2) {
+            random.nextInt(1, 6)
+        } else {
+            random.nextInt(1, 7)
+        }
+
+        val sixCount = if (dice == 6) {
+            state.consecutiveSixes + 1
+        } else {
+            0
+        }
+
         val players = state.players.toMutableList()
         val player = players[state.currentPlayerIndex]
 
@@ -28,10 +41,16 @@ object GameEngine {
             currentDice = dice,
             hasRolled = true,
             isGameStarted = true,
-            message = "${player.color.title}: Dice $dice"
+            consecutiveSixes = sixCount,
+            message = if (state.consecutiveSixes >= 2) {
+                "${player.color.title}: $dice (তৃতীয় চাল)"
+            } else {
+                "${player.color.title}: Dice $dice"
+            }
         )
 
         if (legalTokens(updated).isEmpty()) {
+
             return if (dice == 6) {
                 updated.copy(
                     currentDice = null,
@@ -46,11 +65,15 @@ object GameEngine {
         return updated
     }
 
-    fun legalTokens(state: LudoGameState): List<Int> {
+    fun legalTokens(
+        state: LudoGameState
+    ): List<Int> {
+
         val dice = state.currentDice ?: return emptyList()
         val player = state.currentPlayer
 
         return player.tokens.indices.filter { index ->
+
             val progress = player.tokens[index].progress
 
             when {
@@ -70,12 +93,16 @@ object GameEngine {
         if (state.isFinished) return state
 
         val dice = state.currentDice ?: return state
-        if (tokenIndex !in legalTokens(state)) return state
+
+        if (tokenIndex !in legalTokens(state)) {
+            return state
+        }
 
         val playerIndex = state.currentPlayerIndex
         val player = state.players[playerIndex]
 
-        val oldProgress = player.tokens[tokenIndex].progress
+        val oldProgress =
+            player.tokens[tokenIndex].progress
 
         val newProgress = if (oldProgress == -1) {
             0
@@ -103,7 +130,9 @@ object GameEngine {
 
                 for (opponentIndex in players.indices) {
 
-                    if (opponentIndex == playerIndex) continue
+                    if (opponentIndex == playerIndex) {
+                        continue
+                    }
 
                     val opponent = players[opponentIndex]
                     val opponentTokens =
@@ -111,15 +140,19 @@ object GameEngine {
 
                     for (index in opponentTokens.indices) {
 
-                        val progress =
+                        val opponentProgress =
                             opponentTokens[index].progress
 
-                        if (progress in 0..51) {
+                        if (opponentProgress in 0..51) {
 
                             val opponentCell =
-                                globalPosition(opponent.color, progress)
+                                globalPosition(
+                                    opponent.color,
+                                    opponentProgress
+                                )
 
                             if (opponentCell == landingCell) {
+
                                 opponentTokens[index] =
                                     opponentTokens[index].copy(
                                         progress = -1
@@ -155,6 +188,7 @@ object GameEngine {
         }
 
         return if (dice == 6 || captured) {
+
             updated.copy(
                 message = if (captured) {
                     "গুটি কাটা হয়েছে! আবার পালা"
@@ -162,12 +196,15 @@ object GameEngine {
                     "৬ পেয়েছেন! আবার Dice Roll করুন"
                 }
             )
+
         } else {
             nextTurn(updated)
         }
     }
 
-    fun nextTurn(state: LudoGameState): LudoGameState {
+    fun nextTurn(
+        state: LudoGameState
+    ): LudoGameState {
 
         if (state.isFinished) return state
 
@@ -180,6 +217,7 @@ object GameEngine {
             currentPlayerIndex = nextIndex,
             currentDice = null,
             hasRolled = false,
+            consecutiveSixes = 0,
             message = "${nextPlayer.color.title}-এর পালা"
         )
     }
@@ -191,9 +229,14 @@ object GameEngine {
         return (color.startIndex + progress) % 52
     }
 
-    fun getWinner(state: LudoGameState): PlayerColor? {
+    fun getWinner(
+        state: LudoGameState
+    ): PlayerColor? {
+
         return state.players.firstOrNull { player ->
-            player.tokens.all { it.progress == 57 }
+            player.tokens.all { token ->
+                token.progress == 57
+            }
         }?.color
     }
 
@@ -201,7 +244,10 @@ object GameEngine {
         return LudoGameState()
     }
 
-    fun canRoll(state: LudoGameState): Boolean {
-        return !state.isFinished && state.currentDice == null
+    fun canRoll(
+        state: LudoGameState
+    ): Boolean {
+        return !state.isFinished &&
+            state.currentDice == null
     }
 }
