@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 private val BoardBackground = Color(0xFFFFFDF5)
 private val BoardLine = Color(0xFF303030)
@@ -119,6 +121,7 @@ fun LudoBoard(
     modifier: Modifier = Modifier
 ) {
 
+    // Token movement animations.
     val animations = remember {
         List(16) { index ->
 
@@ -133,6 +136,21 @@ fun LudoBoard(
         }
     }
 
+    // Capture fade animation.
+    val tokenAlpha = remember {
+        List(16) { Animatable(1f) }
+    }
+
+    // Capture shrink animation.
+    val tokenScale = remember {
+        List(16) { Animatable(1f) }
+    }
+
+    // Finish pulse animation.
+    val finishPulses = remember {
+        List(16) { Animatable(0f) }
+    }
+
     val latestStepSound by rememberUpdatedState(onTokenStepSound)
     val latestExitSound by rememberUpdatedState(onTokenExitSound)
 
@@ -140,29 +158,68 @@ fun LudoBoard(
         player.tokens.map { it.progress }
     }
 
-    // Animate the moving token one square at a time.
+    // Token movement, capture and finish animations.
     LaunchedEffect(targetProgress) {
 
         targetProgress.forEachIndexed { index, target ->
 
             val animation = animations[index]
+            val alpha = tokenAlpha[index]
+            val scale = tokenScale[index]
+            val finishPulse = finishPulses[index]
 
-            val current =
-                animation.value.toInt()
+            val current = animation.value.toInt()
 
             when {
 
+                // Captured token returns to its home.
+                target == -1 && current >= 0 -> {
+
+                    coroutineScope {
+
+                        launch {
+                            alpha.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(
+                                    durationMillis = 220
+                                )
+                            )
+                        }
+
+                        launch {
+                            scale.animateTo(
+                                targetValue = 0.30f,
+                                animationSpec = tween(
+                                    durationMillis = 220
+                                )
+                            )
+                        }
+                    }
+
+                    animation.snapTo(-1f)
+
+                    // Restore token appearance at home.
+                    alpha.snapTo(1f)
+                    scale.snapTo(1f)
+                }
+
+                // Token is already at home.
                 target == -1 -> {
                     animation.snapTo(-1f)
                 }
 
+                // Token exits from home.
                 current == -1 -> {
 
-                    // Token exits from home.
                     animation.snapTo(0f)
+
+                    alpha.snapTo(1f)
+                    scale.snapTo(1f)
+
                     latestExitSound()
                 }
 
+                // Move one square at a time.
                 target > current -> {
 
                     for (step in (current + 1)..target) {
@@ -175,11 +232,31 @@ fun LudoBoard(
                             )
                         )
 
-                        // Sound on every square.
                         latestStepSound()
+                    }
+
+                    // Token reaches its finish position.
+                    if (target == 57 && current < 57) {
+
+                        finishPulse.snapTo(0f)
+
+                        finishPulse.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = 250
+                            )
+                        )
+
+                        finishPulse.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(
+                                durationMillis = 350
+                            )
+                        )
                     }
                 }
 
+                // Fallback for backward movement.
                 target < current -> {
                     animation.snapTo(target.toFloat())
                 }
@@ -221,8 +298,11 @@ fun LudoBoard(
                             return@forEachIndexed
                         }
 
+                        val animationIndex =
+                            playerIndex * 4 + index
+
                         val progress =
-                            animations[playerIndex * 4 + index]
+                            animations[animationIndex]
                                 .value.toInt()
 
                         val position = tokenPosition(
@@ -460,8 +540,11 @@ fun LudoBoard(
 
                 if (index in legalTokens) {
 
+                    val animationIndex =
+                        state.currentPlayerIndex * 4 + index
+
                     val progress =
-                        animations[state.currentPlayerIndex * 4 + index]
+                        animations[animationIndex]
                             .value.toInt()
 
                     val position = tokenPosition(
@@ -494,7 +577,17 @@ fun LudoBoard(
                     playerIndex * 4 + token.id
 
                 val progress =
-                    animations[animationIndex].value.toInt()
+                    animations[animationIndex]
+                        .value.toInt()
+
+                val alpha =
+                    tokenAlpha[animationIndex].value
+
+                val scale =
+                    tokenScale[animationIndex].value
+
+                val finishPulse =
+                    finishPulses[animationIndex].value
 
                 val position = tokenPosition(
                     playerIndex,
@@ -507,10 +600,38 @@ fun LudoBoard(
                     (position.second + 0.5f) * cell
                 )
 
+                // Finish glow effect.
+                if (progress == 57 && finishPulse > 0f) {
+
+                    drawCircle(
+                        color = player.color.color.copy(
+                            alpha = finishPulse * 0.45f
+                        ),
+                        radius = cell * (0.40f + finishPulse * 0.30f),
+                        center = tokenCenter,
+                        style = Stroke(
+                            width = cell * 0.12f
+                        )
+                    )
+
+                    drawCircle(
+                        color = Color.White.copy(
+                            alpha = finishPulse * 0.65f
+                        ),
+                        radius = cell * 0.48f,
+                        center = tokenCenter,
+                        style = Stroke(
+                            width = 2f
+                        )
+                    )
+                }
+
                 // Shadow.
                 drawCircle(
-                    color = Color.Black.copy(alpha = 0.25f),
-                    radius = cell * 0.39f,
+                    color = Color.Black.copy(
+                        alpha = 0.25f * alpha
+                    ),
+                    radius = cell * 0.39f * scale,
                     center = Offset(
                         tokenCenter.x,
                         tokenCenter.y + 2f
@@ -519,22 +640,28 @@ fun LudoBoard(
 
                 // Main token.
                 drawCircle(
-                    color = player.color.color,
-                    radius = cell * 0.34f,
+                    color = player.color.color.copy(
+                        alpha = alpha
+                    ),
+                    radius = cell * 0.34f * scale,
                     center = tokenCenter
                 )
 
                 // White center.
                 drawCircle(
-                    color = Color.White,
-                    radius = cell * 0.13f,
+                    color = Color.White.copy(
+                        alpha = alpha
+                    ),
+                    radius = cell * 0.13f * scale,
                     center = tokenCenter
                 )
 
                 // Border.
                 drawCircle(
-                    color = BoardLine,
-                    radius = cell * 0.34f,
+                    color = BoardLine.copy(
+                        alpha = alpha
+                    ),
+                    radius = cell * 0.34f * scale,
                     center = tokenCenter,
                     style = Stroke(1.5f)
                 )
