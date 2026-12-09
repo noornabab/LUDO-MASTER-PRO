@@ -68,6 +68,46 @@ object DiceManager {
         return getLastResult(state, playerIndex)?.toString() ?: "🎲"
     }
 
+    // Get active player's color
+    fun getActiveColor(
+        state: LudoGameState
+    ): PlayerColor? {
+        return if (isActiveTurn(state)) {
+            state.currentPlayer.color
+        } else {
+            null
+        }
+    }
+
+    // Check special dice mode
+    fun isSpecialDiceActive(
+        state: LudoGameState,
+        playerIndex: Int
+    ): Boolean {
+
+        val player = state.players.getOrNull(playerIndex)
+            ?: return false
+
+        if (
+            player.color != PlayerColor.RED &&
+            player.color != PlayerColor.YELLOW
+        ) return false
+
+        return (state.specialDiceRollsRemaining[player.color] ?: 0) > 0
+    }
+
+    // Remaining special rolls
+    fun getSpecialRollsRemaining(
+        state: LudoGameState,
+        playerIndex: Int
+    ): Int {
+
+        val player = state.players.getOrNull(playerIndex)
+            ?: return 0
+
+        return state.specialDiceRollsRemaining[player.color] ?: 0
+    }
+
     // Legal token list
     fun getMovableTokens(
         state: LudoGameState
@@ -100,5 +140,22 @@ object DiceManager {
         state: LudoGameState
     ): Boolean {
         return GameEngine.legalTokens(state).size > 1
+    }
+
+    // Generate random animation face
+    fun getRandomAnimationFace(
+        random: Random = Random.Default
+    ): String {
+        return getDiceFace(random.nextInt(1, 7))
+    }
+
+    // Animation duration
+    fun getAnimationDuration(): Long {
+        return 800L
+    }
+
+    // Animation frame delay
+    fun getAnimationFrameDelay(): Long {
+        return 65L
     }
 }
