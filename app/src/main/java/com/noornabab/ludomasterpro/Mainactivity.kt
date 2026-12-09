@@ -105,7 +105,6 @@ fun LudoMasterProApp() {
         soundManager.setEnabled(game.soundEnabled)
     }
 
-    // Move token and wait for board animation.
     val performMove: (Int) -> Unit = move@{ tokenIndex ->
 
         if (isMoving) return@move
@@ -165,7 +164,6 @@ fun LudoMasterProApp() {
 
             if (captured) {
                 soundManager.tokenCapture()
-
                 voiceManager.onTokenCapture(
                     before.players[playerIndex].color
                 )
@@ -180,7 +178,6 @@ fun LudoMasterProApp() {
         }
     }
 
-    // Auto move when only one token is movable.
     LaunchedEffect(
         game.currentDice,
         game.currentPlayerIndex,
@@ -237,7 +234,6 @@ fun LudoMasterProApp() {
                         !isMoving &&
                         DiceManager.isActive(game, playerIndex)
                     ) {
-
                         soundManager.diceRoll()
                         game = DiceManager.roll(game)
                     }
@@ -351,7 +347,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.7.0",
+            "Version 1.7.1",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -593,7 +589,6 @@ private fun PlayerDice(
         mutableIntStateOf(1)
     }
 
-    // Corrected Animatable names.
     val diceRotationX = remember {
         Animatable(0f)
     }
@@ -623,12 +618,15 @@ private fun PlayerDice(
 
                 isRolling = true
 
+                // Start real dice roll and sound immediately.
+                onRoll(index)
+
                 diceScale.animateTo(
                     targetValue = 0.88f,
                     animationSpec = tween(100)
                 )
 
-                // 3D dice rolling animation.
+                // 3D rolling animation.
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
@@ -664,46 +662,31 @@ private fun PlayerDice(
 
                 isRolling = false
 
-                if (!isMoving) {
-
-                    // Apply actual game dice result.
-                    onRoll(index)
-
-                    // Smooth result reveal.
-                    diceScale.animateTo(
-                        targetValue = 1.15f,
-                        animationSpec = tween(
-                            durationMillis = 130,
-                            easing = FastOutSlowInEasing
-                        )
+                diceScale.animateTo(
+                    targetValue = 1.15f,
+                    animationSpec = tween(
+                        durationMillis = 130,
+                        easing = FastOutSlowInEasing
                     )
+                )
 
-                    diceScale.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = 180,
-                            easing = FastOutSlowInEasing
-                        )
+                diceScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 180,
+                        easing = FastOutSlowInEasing
                     )
+                )
 
-                    // Settle dice rotation.
-                    diceRotationX.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(240)
-                    )
+                diceRotationX.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(240)
+                )
 
-                    diceRotationY.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(240)
-                    )
-
-                } else {
-
-                    diceScale.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(150)
-                    )
-                }
+                diceRotationY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(240)
+                )
             }
         },
 
@@ -859,7 +842,6 @@ private fun DiceFace(
                     size.height * y
                 )
 
-                // Pip shadow.
                 drawCircle(
                     color = Color.Black.copy(alpha = 0.20f),
                     radius = radius * 1.15f,
@@ -869,7 +851,6 @@ private fun DiceFace(
                     )
                 )
 
-                // Dice pip.
                 drawCircle(
                     color = Color(0xFF151515),
                     radius = radius,
