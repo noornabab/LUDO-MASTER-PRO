@@ -89,7 +89,6 @@ fun LudoMasterProApp() {
         soundManager.setEnabled(game.soundEnabled)
     }
 
-    // Token movement
     val performMove: (Int) -> Unit = move@{ tokenIndex ->
 
         val before = game
@@ -121,7 +120,6 @@ fun LudoMasterProApp() {
             soundManager.tokenMove()
         }
 
-        // Detect capture
         val captured = before.players
             .filterIndexed { index, _ -> index != playerIndex }
             .any { oldPlayer ->
@@ -158,7 +156,7 @@ fun LudoMasterProApp() {
         game = next
     }
 
-    // Automatically move when exactly one token is legal
+    // Automatic token movement
     LaunchedEffect(game.currentDice, game.currentPlayerIndex) {
 
         val current = game
@@ -208,16 +206,7 @@ fun LudoMasterProApp() {
 
                         soundManager.diceRoll()
 
-                        val next = DiceManager.roll(game)
-
-                        game = next
-
-                        if (
-                            next.players[playerIndex].lastDice == 6 &&
-                            next.currentDice != null
-                        ) {
-                            voiceManager.onSix()
-                        }
+                        game = DiceManager.roll(game)
                     }
                 },
 
@@ -318,7 +307,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.3.0",
+            "Version 1.3.1",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -411,7 +400,6 @@ private fun GameScreen(
             )
         }
 
-        // Special dice counter
         if (
             (currentColor == PlayerColor.RED ||
              currentColor == PlayerColor.YELLOW) &&
@@ -541,15 +529,11 @@ private fun PlayerDice(
         mutableStateOf<Int?>(null)
     }
 
-    var rotationX by remember {
+    var diceRotation by remember {
         mutableFloatStateOf(0f)
     }
 
-    var rotationY by remember {
-        mutableFloatStateOf(0f)
-    }
-
-    var rotationZ by remember {
+    var diceRotationY by remember {
         mutableFloatStateOf(0f)
     }
 
@@ -570,14 +554,12 @@ private fun PlayerDice(
 
                 isRolling = true
 
-                // 3D Dice rotation animation
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
 
-                    rotationX += 90f
-                    rotationY += 90f
-                    rotationZ += 45f
+                    diceRotation += 90f
+                    diceRotationY += 90f
 
                     delay(
                         if (frame < 10) 45L else 85L
@@ -587,7 +569,6 @@ private fun PlayerDice(
                 rollingFace = null
                 isRolling = false
 
-                // Actual dice result
                 onRoll(index)
             }
         },
@@ -597,9 +578,8 @@ private fun PlayerDice(
         modifier = modifier
             .height(68.dp)
             .graphicsLayer {
-                rotationX = this@PlayerDice.rotationX
-                rotationY = this@PlayerDice.rotationY
-                rotationZ = this@PlayerDice.rotationZ
+                rotationX = diceRotation
+                rotationY = diceRotationY
                 cameraDistance = 12f * density
             },
 
