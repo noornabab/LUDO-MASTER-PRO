@@ -105,7 +105,7 @@ fun LudoMasterProApp() {
         soundManager.setEnabled(game.soundEnabled)
     }
 
-    // Move token and wait for board animation to finish.
+    // Move token and wait for board animation.
     val performMove: (Int) -> Unit = move@{ tokenIndex ->
 
         if (isMoving) return@move
@@ -593,11 +593,12 @@ private fun PlayerDice(
         mutableIntStateOf(1)
     }
 
-    val rotationX = remember {
+    // Corrected Animatable names.
+    val diceRotationX = remember {
         Animatable(0f)
     }
 
-    val rotationY = remember {
+    val diceRotationY = remember {
         Animatable(0f)
     }
 
@@ -627,7 +628,7 @@ private fun PlayerDice(
                     animationSpec = tween(100)
                 )
 
-                // 3D dice rolling.
+                // 3D dice rolling animation.
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
@@ -638,8 +639,9 @@ private fun PlayerDice(
                     coroutineScope {
 
                         launch {
-                            rotationX.animateTo(
-                                targetValue = rotationX.value + 90f,
+                            diceRotationX.animateTo(
+                                targetValue =
+                                    diceRotationX.value + 90f,
                                 animationSpec = tween(
                                     durationMillis = duration,
                                     easing = LinearEasing
@@ -648,8 +650,9 @@ private fun PlayerDice(
                         }
 
                         launch {
-                            rotationY.animateTo(
-                                targetValue = rotationY.value + 90f,
+                            diceRotationY.animateTo(
+                                targetValue =
+                                    diceRotationY.value + 90f,
                                 animationSpec = tween(
                                     durationMillis = duration,
                                     easing = LinearEasing
@@ -663,7 +666,7 @@ private fun PlayerDice(
 
                 if (!isMoving) {
 
-                    // Apply the actual game dice result.
+                    // Apply actual game dice result.
                     onRoll(index)
 
                     // Smooth result reveal.
@@ -683,16 +686,13 @@ private fun PlayerDice(
                         )
                     )
 
-                    // Settle the dice face.
-                    rotationX.snapTo(rotationX.value % 360f)
-                    rotationY.snapTo(rotationY.value % 360f)
-
-                    rotationX.animateTo(
+                    // Settle dice rotation.
+                    diceRotationX.animateTo(
                         targetValue = 0f,
                         animationSpec = tween(240)
                     )
 
-                    rotationY.animateTo(
+                    diceRotationY.animateTo(
                         targetValue = 0f,
                         animationSpec = tween(240)
                     )
@@ -741,8 +741,8 @@ private fun PlayerDice(
                     modifier = Modifier
                         .size(42.dp)
                         .graphicsLayer {
-                            rotationX = rotationX.value
-                            rotationY = rotationY.value
+                            rotationX = diceRotationX.value
+                            rotationY = diceRotationY.value
 
                             scaleX = diceScale.value
                             scaleY = diceScale.value
@@ -869,7 +869,7 @@ private fun DiceFace(
                     )
                 )
 
-                // Pip.
+                // Dice pip.
                 drawCircle(
                     color = Color(0xFF151515),
                     radius = radius,
