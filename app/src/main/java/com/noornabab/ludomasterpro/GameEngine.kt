@@ -5,28 +5,26 @@ import kotlin.random.Random
 
 object GameEngine {
 
-    private val safeCells = setOf(
-        0, 8, 13, 21, 26, 34, 39, 47
-    )
+    private val safeCells = setOf(0, 8, 13, 21, 26, 34, 39, 47)
 
     fun rollDice(
         state: LudoGameState,
         random: Random = Random.Default
     ): LudoGameState {
 
-        if (state.isFinished) return state
-        if (state.currentDice != null) return state
+        if (state.isFinished || state.currentDice != null) {
+            return state
+        }
 
         val dice = random.nextInt(1, 7)
+        val players = state.players.toMutableList()
+        val player = players[state.currentPlayerIndex]
 
-        val updatedPlayers = state.players.toMutableList()
-        val player = updatedPlayers[state.currentPlayerIndex]
-
-        updatedPlayers[state.currentPlayerIndex] =
+        players[state.currentPlayerIndex] =
             player.copy(lastDice = dice)
 
         val updated = state.copy(
-            players = updatedPlayers,
+            players = players,
             currentDice = dice,
             hasRolled = true,
             isGameStarted = true,
@@ -72,7 +70,6 @@ object GameEngine {
         if (state.isFinished) return state
 
         val dice = state.currentDice ?: return state
-
         if (tokenIndex !in legalTokens(state)) return state
 
         val playerIndex = state.currentPlayerIndex
@@ -86,50 +83,43 @@ object GameEngine {
             oldProgress + dice
         }
 
-        val updatedPlayers = state.players.toMutableList()
+        val players = state.players.toMutableList()
+        val tokens = player.tokens.toMutableList()
 
-        val updatedTokens = player.tokens.toMutableList()
+        tokens[tokenIndex] =
+            tokens[tokenIndex].copy(progress = newProgress)
 
-        updatedTokens[tokenIndex] = updatedTokens[tokenIndex].copy(
-            progress = newProgress
-        )
-
-        updatedPlayers[playerIndex] = player.copy(
-            tokens = updatedTokens
-        )
+        players[playerIndex] =
+            player.copy(tokens = tokens)
 
         var captured = false
 
         if (newProgress in 0..51) {
 
-            val landingCell = globalPosition(
-                player.color,
-                newProgress
-            )
+            val landingCell =
+                globalPosition(player.color, newProgress)
 
             if (landingCell !in safeCells) {
 
-                for (opponentIndex in updatedPlayers.indices) {
+                for (opponentIndex in players.indices) {
 
                     if (opponentIndex == playerIndex) continue
 
-                    val opponent = updatedPlayers[opponentIndex]
-                    val opponentTokens = opponent.tokens.toMutableList()
+                    val opponent = players[opponentIndex]
+                    val opponentTokens =
+                        opponent.tokens.toMutableList()
 
                     for (index in opponentTokens.indices) {
 
-                        val opponentProgress =
+                        val progress =
                             opponentTokens[index].progress
 
-                        if (opponentProgress in 0..51) {
+                        if (progress in 0..51) {
 
-                            val opponentCell = globalPosition(
-                                opponent.color,
-                                opponentProgress
-                            )
+                            val opponentCell =
+                                globalPosition(opponent.color, progress)
 
                             if (opponentCell == landingCell) {
-
                                 opponentTokens[index] =
                                     opponentTokens[index].copy(
                                         progress = -1
@@ -140,40 +130,40 @@ object GameEngine {
                         }
                     }
 
-                    updatedPlayers[opponentIndex] = opponent.copy(
-                        tokens = opponentTokens
-                    )
+                    players[opponentIndex] =
+                        opponent.copy(tokens = opponentTokens)
                 }
             }
         }
 
-        val updatedState = state.copy(
-            players = updatedPlayers,
+        val updated = state.copy(
+            players = players,
             currentDice = null,
             hasRolled = false
         )
 
-        val winner = updatedPlayers[playerIndex].tokens
-            .all { it.progress == 57 }
+        val winner =
+            players[playerIndex].tokens.all {
+                it.progress == 57
+            }
 
         if (winner) {
-            return updatedState.copy(
+            return updated.copy(
                 winner = player.color,
                 message = "🏆 ${player.color.title} WINNER!"
             )
         }
 
         return if (dice == 6 || captured) {
-
-            updatedState.copy(
-                message = when {
-                    captured -> "গুটি কাটা হয়েছে! আবার পালা"
-                    else -> "৬ পেয়েছেন! আবার Dice Roll করুন"
+            updated.copy(
+                message = if (captured) {
+                    "গুটি কাটা হয়েছে! আবার পালা"
+                } else {
+                    "৬ পেয়েছেন! আবার Dice Roll করুন"
                 }
             )
-
         } else {
-            nextTurn(updatedState)
+            nextTurn(updated)
         }
     }
 
@@ -182,8 +172,7 @@ object GameEngine {
         if (state.isFinished) return state
 
         val nextIndex =
-            (state.currentPlayerIndex + 1) %
-                state.players.size
+            (state.currentPlayerIndex + 1) % state.players.size
 
         val nextPlayer = state.players[nextIndex]
 
@@ -203,8 +192,8 @@ object GameEngine {
     }
 
     fun getWinner(state: LudoGameState): PlayerColor? {
-        return state.players.firstOrNull {
-            it.tokens.all { token -> token.progress == 57 }
+        return state.players.firstOrNull { player ->
+            player.tokens.all { it.progress == 57 }
         }?.color
     }
 
@@ -213,7 +202,6 @@ object GameEngine {
     }
 
     fun canRoll(state: LudoGameState): Boolean {
-        return !state.isFinished &&
-            state.currentDice == null
+        return !state.isFinished && state.currentDice == null
     }
 }
