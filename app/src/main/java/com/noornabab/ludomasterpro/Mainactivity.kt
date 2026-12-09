@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 private val AppBackground = Color(0xFF101827)
 private val Gold = Color(0xFFFFD54F)
@@ -86,7 +88,7 @@ fun LudoMasterProApp() {
         soundManager.setEnabled(game.soundEnabled)
     }
 
-    // Move token and handle sound, capture and winner
+    // Token movement
     val performMove: (Int) -> Unit = move@{ tokenIndex ->
 
         val before = game
@@ -118,7 +120,7 @@ fun LudoMasterProApp() {
             soundManager.tokenMove()
         }
 
-        // Detect opponent capture
+        // Detect capture
         val captured = before.players
             .filterIndexed { index, _ -> index != playerIndex }
             .any { oldPlayer ->
@@ -155,7 +157,7 @@ fun LudoMasterProApp() {
         game = next
     }
 
-    // Automatically move if only one token is legal
+    // Automatically move when exactly one token is legal
     LaunchedEffect(game.currentDice, game.currentPlayerIndex) {
 
         val current = game
@@ -167,10 +169,8 @@ fun LudoMasterProApp() {
 
             if (autoToken != null) {
 
-                // Small pause after dice result
                 delay(450)
 
-                // Make sure the same turn is still active
                 if (
                     game.currentDice == current.currentDice &&
                     game.currentPlayerIndex == current.currentPlayerIndex
@@ -212,7 +212,8 @@ fun LudoMasterProApp() {
                         game = next
 
                         if (
-                            next.players[playerIndex].lastDice == 6
+                            next.players[playerIndex].lastDice == 6 &&
+                            next.currentDice != null
                         ) {
                             voiceManager.onSix()
                         }
@@ -316,7 +317,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.0.0",
+            "Version 1.1.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -389,6 +390,21 @@ private fun GameScreen(
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
+
+        // Consecutive six counter
+        if (game.consecutiveSixes > 0) {
+
+            Text(
+                if (game.consecutiveSixes >= 2) {
+                    "পরপর ৬: 2/2 • পরের Roll-এ ১–৫ আসবে"
+                } else {
+                    "পরপর ৬: 1/2"
+                },
+                color = Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
 
         Spacer(Modifier.height(5.dp))
 
@@ -492,12 +508,56 @@ private fun PlayerDice(
     val player = game.players[index]
     val active = DiceManager.isActive(game, index)
 
+    val scope = rememberCoroutineScope()
+
+    var isRolling by remember {
+        mutableStateOf(false)
+    }
+
+    var rollingFace by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val face = rollingFace
+        ?: DiceManager.getDiceFace(player.lastDice)
+
+    val label = if (isRolling) {
+        "ROLLING"
+    } else {
+        DiceManager.getDiceLabel(game, index)
+    }
+
     Button(
         onClick = {
-            onRoll(index)
+
+            if (!active || isRolling) {
+                return@Button
+            }
+
+            scope.launch {
+
+                isRolling = true
+
+                // Dice animation
+                repeat(10) {
+
+                    rollingFace =
+                        DiceManager.getDiceFace(
+                            Random.nextInt(1, 7)
+                        )
+
+                    delay(65)
+                }
+
+                rollingFace = null
+                isRolling = false
+
+                // Actual dice result
+                onRoll(index)
+            }
         },
-        enabled = active,
-        modifier = modifier.height(48.dp),
+        enabled = active && !isRolling,
+        modifier = modifier.height(52.dp),
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(3.dp),
         colors = ButtonDefaults.buttonColors(
@@ -519,10 +579,8 @@ private fun PlayerDice(
             )
 
             Text(
-                "${DiceManager.getDiceFace(player.lastDice)} ${
-                    DiceManager.getDiceLabel(game, index)
-                }",
-                fontSize = 16.sp,
+                "$face $label",
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Black,
                 color = Color.Black
             )
