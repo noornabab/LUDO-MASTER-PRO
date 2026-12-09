@@ -10,8 +10,8 @@ enum class PlayerColor(
 ) {
     RED("RED", Color(0xFFE53935), 0),
     GREEN("GREEN", Color(0xFF20A464), 13),
-    SKY_BLUE("SKY BLUE", Color(0xFF29B6F6), 26),
-    YELLOW("YELLOW", Color(0xFFFFC928), 39)
+    SKY_BLUE("SKY BLUE", Color(0xFF29B6F6), 39),
+    YELLOW("YELLOW", Color(0xFFFFC928), 26)
 }
 
 data class LudoToken(
@@ -38,19 +38,12 @@ data class LudoGameState(
         PlayerColor.entries.map { LudoPlayer(it) },
 
     val currentPlayerIndex: Int = 0,
-
     val currentDice: Int? = null,
-
     val hasRolled: Boolean = false,
-
     val winner: PlayerColor? = null,
-
     val message: String = "RED-এর পালা",
-
     val voiceEnabled: Boolean = true,
-
     val soundEnabled: Boolean = true,
-
     val isGameStarted: Boolean = false
 ) {
     val currentPlayer: LudoPlayer
