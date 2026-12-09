@@ -5,20 +5,28 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -151,11 +159,8 @@ fun LudoMasterProApp() {
 
         scope.launch {
 
-            // Board animation starts after this state update.
             game = next
 
-            // Board moves one square every 140 milliseconds.
-            // Extra time allows the final animation frame to complete.
             delay(movementSteps * 140L + 180L)
 
             if (captured) {
@@ -346,7 +351,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.5.0",
+            "Version 1.7.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -588,8 +593,16 @@ private fun PlayerDice(
         mutableIntStateOf(1)
     }
 
-    var diceRotation by remember {
-        mutableFloatStateOf(0f)
+    val rotationX = remember {
+        Animatable(0f)
+    }
+
+    val rotationY = remember {
+        Animatable(0f)
+    }
+
+    val diceScale = remember {
+        Animatable(1f)
     }
 
     val diceValue = if (isRolling) {
@@ -609,27 +622,94 @@ private fun PlayerDice(
 
                 isRolling = true
 
+                diceScale.animateTo(
+                    targetValue = 0.88f,
+                    animationSpec = tween(100)
+                )
+
+                // 3D dice rolling.
                 repeat(14) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
-                    diceRotation += 90f
 
-                    delay(
-                        if (frame < 10) 45L else 85L
-                    )
+                    val duration =
+                        if (frame < 9) 55 else 80
+
+                    coroutineScope {
+
+                        launch {
+                            rotationX.animateTo(
+                                targetValue = rotationX.value + 90f,
+                                animationSpec = tween(
+                                    durationMillis = duration,
+                                    easing = LinearEasing
+                                )
+                            )
+                        }
+
+                        launch {
+                            rotationY.animateTo(
+                                targetValue = rotationY.value + 90f,
+                                animationSpec = tween(
+                                    durationMillis = duration,
+                                    easing = LinearEasing
+                                )
+                            )
+                        }
+                    }
                 }
 
                 isRolling = false
 
                 if (!isMoving) {
+
+                    // Apply the actual game dice result.
                     onRoll(index)
+
+                    // Smooth result reveal.
+                    diceScale.animateTo(
+                        targetValue = 1.15f,
+                        animationSpec = tween(
+                            durationMillis = 130,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+
+                    diceScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 180,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+
+                    // Settle the dice face.
+                    rotationX.snapTo(rotationX.value % 360f)
+                    rotationY.snapTo(rotationY.value % 360f)
+
+                    rotationX.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(240)
+                    )
+
+                    rotationY.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(240)
+                    )
+
+                } else {
+
+                    diceScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(150)
+                    )
                 }
             }
         },
 
         enabled = active && !isRolling && !isMoving,
 
-        modifier = modifier.height(76.dp),
+        modifier = modifier.height(80.dp),
 
         shape = RoundedCornerShape(14.dp),
 
@@ -661,9 +741,17 @@ private fun PlayerDice(
                     modifier = Modifier
                         .size(42.dp)
                         .graphicsLayer {
-                            rotationX = diceRotation
-                            rotationY = diceRotation * 0.7f
-                            cameraDistance = 12f * density
+                            rotationX = rotationX.value
+                            rotationY = rotationY.value
+
+                            scaleX = diceScale.value
+                            scaleY = diceScale.value
+
+                            cameraDistance = 8f * density
+
+                            shadowElevation = 12.dp.toPx()
+                            shape = RoundedCornerShape(9.dp)
+                            clip = true
                         }
                 ) {
 
@@ -740,9 +828,20 @@ private fun DiceFace(
 
     Box(
         modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
             .background(
-                Color.White,
-                RoundedCornerShape(9.dp)
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White,
+                        Color(0xFFF2F3F7),
+                        Color(0xFFDDE2EB)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                color = Color(0xFFB7BFCC),
+                shape = RoundedCornerShape(9.dp)
             )
             .padding(3.dp)
     ) {
@@ -755,13 +854,26 @@ private fun DiceFace(
 
             dotPositions.forEach { (x, y) ->
 
+                val center = Offset(
+                    size.width * x,
+                    size.height * y
+                )
+
+                // Pip shadow.
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.20f),
+                    radius = radius * 1.15f,
+                    center = Offset(
+                        center.x + 1f,
+                        center.y + 1f
+                    )
+                )
+
+                // Pip.
                 drawCircle(
                     color = Color(0xFF151515),
                     radius = radius,
-                    center = Offset(
-                        size.width * x,
-                        size.height * y
-                    )
+                    center = center
                 )
             }
         }
