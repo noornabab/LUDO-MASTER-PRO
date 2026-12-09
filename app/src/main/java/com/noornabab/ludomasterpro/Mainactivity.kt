@@ -411,11 +411,14 @@ private fun PlayerSetupScreen(
         mutableIntStateOf(4)
     }
 
-    var selectedColors by remember {
-        mutableStateOf(PlayerColor.entries)
+    // FIX: EnumEntries converted to a normal List.
+    val colors = remember {
+        PlayerColor.entries.toList()
     }
 
-    val colors = PlayerColor.entries
+    var selectedColors by remember {
+        mutableStateOf(colors)
+    }
 
     Column(
         modifier = Modifier
@@ -482,7 +485,7 @@ private fun PlayerSetupScreen(
                             }
                         }
 
-                        selectedColors = retained
+                        selectedColors = retained.toList()
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -530,7 +533,6 @@ private fun PlayerSetupScreen(
         colors.forEach { color ->
 
             val selected = color in selectedColors
-
             val colorValue = color.color
 
             Card(
@@ -566,7 +568,7 @@ private fun PlayerSetupScreen(
 
                         if (selectedColors.size < playerCount) {
                             selectedColors =
-                                selectedColors + color
+                                (selectedColors + color).toList()
                         }
                     }
                 }
@@ -609,7 +611,7 @@ private fun PlayerSetupScreen(
 
         Button(
             onClick = {
-                onStart(selectedColors)
+                onStart(selectedColors.toList())
             },
             enabled = selectedColors.size == playerCount,
             modifier = Modifier
@@ -873,7 +875,6 @@ private fun PlayerDice(
 
                 isRolling = true
 
-                // Real dice roll and sound start immediately.
                 onRoll(index)
 
                 diceScale.animateTo(
@@ -1023,9 +1024,7 @@ private fun DiceFace(
 
     val dotPositions = when (value.coerceIn(1, 6)) {
 
-        1 -> listOf(
-            0.5f to 0.5f
-        )
+        1 -> listOf(0.5f to 0.5f)
 
         2 -> listOf(
             0.25f to 0.25f,
