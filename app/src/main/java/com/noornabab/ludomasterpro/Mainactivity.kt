@@ -317,7 +317,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.1.0",
+            "Version 1.2.0",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -358,6 +358,11 @@ private fun GameScreen(
     onSettings: () -> Unit
 ) {
 
+    val currentColor = game.currentPlayer.color
+
+    val specialRemaining =
+        game.specialDiceRollsRemaining[currentColor] ?: 0
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -386,7 +391,7 @@ private fun GameScreen(
 
         Text(
             game.message,
-            color = game.currentPlayer.color.color,
+            color = currentColor.color,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
@@ -403,6 +408,21 @@ private fun GameScreen(
                 color = Gold,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
+            )
+        }
+
+        // RED and YELLOW special dice counter
+        if (
+            (currentColor == PlayerColor.RED ||
+             currentColor == PlayerColor.YELLOW) &&
+            specialRemaining > 0
+        ) {
+
+            Text(
+                "SPECIAL DICE: $specialRemaining ROLL বাকি • ৪, ৫, ৬",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black
             )
         }
 
@@ -437,7 +457,7 @@ private fun GameScreen(
         if (game.winner != null) {
 
             Text(
-                "🏆 ${game.winner!!.title} WINNER! 🏆",
+                "🏆 ${game.winner.title} WINNER! 🏆",
                 color = Gold,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Black
@@ -487,12 +507,15 @@ private fun DiceRow(
 
         indices.forEach { index ->
 
-            PlayerDice(
-                game = game,
-                index = index,
-                modifier = Modifier.weight(1f),
-                onRoll = onRoll
-            )
+            if (index < game.players.size) {
+
+                PlayerDice(
+                    game = game,
+                    index = index,
+                    modifier = Modifier.weight(1f),
+                    onRoll = onRoll
+                )
+            }
         }
     }
 }
