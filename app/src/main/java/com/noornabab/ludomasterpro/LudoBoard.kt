@@ -70,17 +70,15 @@ private val homePositions = listOf(
 )
 
 private fun tokenPosition(
-    playerIndex: Int,
+    player: PlayerColor,
     tokenId: Int,
     progress: Int
 ): Pair<Int, Int> {
 
-    val player = PlayerColor.entries[playerIndex]
-
     return when {
 
         progress == -1 ->
-            homePositions[playerIndex][tokenId]
+            homePositions[player.ordinal][tokenId]
 
         progress <= 51 ->
             boardTrack[
@@ -121,18 +119,25 @@ fun LudoBoard(
     modifier: Modifier = Modifier
 ) {
 
-    // Token movement animations.
-    val animations = remember {
+    // Fixed 16 animation slots, but initialize only the players
+    // that are actually participating. This prevents 2/3-player crashes.
+    // The key also resets animation slots when a new player selection starts.
+    val animations = remember(state.players.map { it.color }) {
         List(16) { index ->
 
             val playerIndex = index / 4
             val tokenIndex = index % 4
 
-            Animatable(
-                state.players[playerIndex]
-                    .tokens[tokenIndex]
-                    .progress.toFloat()
-            )
+            val initialProgress =
+                if (playerIndex < state.players.size) {
+                    state.players[playerIndex]
+                        .tokens[tokenIndex]
+                        .progress.toFloat()
+                } else {
+                    -1f
+                }
+
+            Animatable(initialProgress)
         }
     }
 
@@ -306,7 +311,7 @@ fun LudoBoard(
                                 .value.toInt()
 
                         val position = tokenPosition(
-                            playerIndex,
+                            player.color,
                             index,
                             progress
                         )
@@ -548,7 +553,7 @@ fun LudoBoard(
                             .value.toInt()
 
                     val position = tokenPosition(
-                        state.currentPlayerIndex,
+                        state.currentPlayer.color,
                         index,
                         progress
                     )
@@ -590,7 +595,7 @@ fun LudoBoard(
                     finishPulses[animationIndex].value
 
                 val position = tokenPosition(
-                    playerIndex,
+                    player.color,
                     token.id,
                     progress
                 )
