@@ -330,7 +330,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.8.4",
+            "Version 1.8.5",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -360,6 +360,11 @@ private fun MenuButton(
         )
     }
 }
+
+// =====================================================
+// PLAYER SETUP
+// 2 PLAYERS: RED vs YELLOW OR GREEN vs SKY BLUE
+// =====================================================
 
 @Composable
 private fun PlayerSetupScreen(
@@ -428,19 +433,20 @@ private fun PlayerSetupScreen(
                     onClick = {
                         playerCount = count
 
-                        val retained =
-                            selectedColors.take(count).toMutableList()
+                        selectedColors = when (count) {
+                            2 -> listOf(
+                                PlayerColor.RED,
+                                PlayerColor.YELLOW
+                            )
 
-                        colors.forEach { color ->
-                            if (
-                                retained.size < count &&
-                                color !in retained
-                            ) {
-                                retained.add(color)
-                            }
+                            3 -> listOf(
+                                PlayerColor.RED,
+                                PlayerColor.GREEN,
+                                PlayerColor.YELLOW
+                            )
+
+                            else -> colors
                         }
-
-                        selectedColors = retained.toList()
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -463,7 +469,7 @@ private fun PlayerSetupScreen(
             }
         }
 
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(22.dp))
 
         Text(
             "SELECT PLAYER COLORS",
@@ -478,7 +484,16 @@ private fun PlayerSetupScreen(
             fontSize = 13.sp
         )
 
-        Spacer(Modifier.height(18.dp))
+        if (playerCount == 2) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "২ জনের জন্য RED vs YELLOW অথবা GREEN vs SKY BLUE",
+                color = Color.LightGray,
+                fontSize = 11.sp
+            )
+        }
+
+        Spacer(Modifier.height(14.dp))
 
         colors.forEach { color ->
 
@@ -506,15 +521,35 @@ private fun PlayerSetupScreen(
                     null
                 },
                 onClick = {
-                    if (selected) {
-                        if (selectedColors.size > 2) {
-                            selectedColors =
-                                selectedColors.filter { it != color }
+
+                    if (playerCount == 2) {
+
+                        selectedColors = when (color) {
+                            PlayerColor.RED,
+                            PlayerColor.YELLOW -> listOf(
+                                PlayerColor.RED,
+                                PlayerColor.YELLOW
+                            )
+
+                            PlayerColor.GREEN,
+                            PlayerColor.SKY_BLUE -> listOf(
+                                PlayerColor.GREEN,
+                                PlayerColor.SKY_BLUE
+                            )
                         }
+
                     } else {
-                        if (selectedColors.size < playerCount) {
-                            selectedColors =
-                                (selectedColors + color).toList()
+
+                        if (selected) {
+                            if (selectedColors.size > 2) {
+                                selectedColors =
+                                    selectedColors.filter { it != color }
+                            }
+                        } else {
+                            if (selectedColors.size < playerCount) {
+                                selectedColors =
+                                    (selectedColors + color).toList()
+                            }
                         }
                     }
                 }
@@ -580,7 +615,8 @@ private fun PlayerSetupScreen(
 }
 
 // =====================================================
-// GAME SCREEN - DICE OUTSIDE THE BOARD
+// GAME SCREEN
+// FOUR FIXED CORNERS
 // =====================================================
 
 @Composable
@@ -666,9 +702,9 @@ private fun GameScreen(
             )
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
 
-        // TOP DICE
+        // TOP CORNERS:
         // RED LEFT, GREEN RIGHT
         CornerDiceRow(
             game = game,
@@ -680,7 +716,7 @@ private fun GameScreen(
             onRoll = onRoll
         )
 
-        // BOARD WITHOUT DICE OVERLAY
+        // BOARD
         LudoBoard(
             state = game,
             onTokenClick = onMove,
@@ -691,7 +727,7 @@ private fun GameScreen(
                 .weight(1f)
         )
 
-        // BOTTOM DICE
+        // BOTTOM CORNERS:
         // SKY BLUE LEFT, YELLOW RIGHT
         CornerDiceRow(
             game = game,
@@ -742,7 +778,8 @@ private fun GameScreen(
 }
 
 // =====================================================
-// FIXED CORNER DICE ROW
+// CORNER DICE ROW
+// TWO DICE ALWAYS SIDE BY SIDE
 // =====================================================
 
 @Composable
@@ -755,20 +792,24 @@ private fun CornerDiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(76.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .height(68.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        colors.forEachIndexed { slot, color ->
+        colors.forEach { color ->
 
             val playerIndex = game.players.indexOfFirst {
                 it.color == color
             }
 
             Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = if (slot == 0) {
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = if (color == PlayerColor.RED ||
+                    color == PlayerColor.SKY_BLUE
+                ) {
                     Alignment.CenterStart
                 } else {
                     Alignment.CenterEnd
@@ -779,7 +820,8 @@ private fun CornerDiceRow(
                         game = game,
                         index = playerIndex,
                         isMoving = isMoving,
-                        modifier = Modifier.width(132.dp),
+                        modifier = Modifier
+                            .fillMaxWidth(),
                         onRoll = onRoll
                     )
                 }
@@ -790,6 +832,7 @@ private fun CornerDiceRow(
 
 // =====================================================
 // PLAYER DICE
+// SHORT ANIMATION
 // =====================================================
 
 @Composable
@@ -845,16 +888,17 @@ private fun PlayerDice(
                 onRoll(index)
 
                 diceScale.animateTo(
-                    targetValue = 0.88f,
-                    animationSpec = tween(100)
+                    targetValue = 0.90f,
+                    animationSpec = tween(70)
                 )
 
-                repeat(14) { frame ->
+                // 8 QUICK FRAMES
+                repeat(8) { frame ->
 
                     rollingFace = Random.nextInt(1, 7)
 
                     val duration =
-                        if (frame < 9) 55 else 80
+                        if (frame < 5) 40 else 45
 
                     coroutineScope {
 
@@ -885,9 +929,9 @@ private fun PlayerDice(
                 isRolling = false
 
                 diceScale.animateTo(
-                    targetValue = 1.15f,
+                    targetValue = 1.10f,
                     animationSpec = tween(
-                        durationMillis = 130,
+                        durationMillis = 90,
                         easing = FastOutSlowInEasing
                     )
                 )
@@ -895,30 +939,30 @@ private fun PlayerDice(
                 diceScale.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(
-                        durationMillis = 180,
+                        durationMillis = 100,
                         easing = FastOutSlowInEasing
                     )
                 )
 
                 diceRotationX.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(240)
+                    animationSpec = tween(140)
                 )
 
                 diceRotationY.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(240)
+                    animationSpec = tween(140)
                 )
             }
         },
 
         enabled = active && !isRolling && !isMoving,
 
-        modifier = modifier.height(76.dp),
+        modifier = modifier.height(68.dp),
 
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
 
-        contentPadding = PaddingValues(4.dp),
+        contentPadding = PaddingValues(3.dp),
 
         colors = ButtonDefaults.buttonColors(
             containerColor = player.color.color,
@@ -928,23 +972,26 @@ private fun PlayerDice(
     ) {
 
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
 
             Text(
                 "${player.color.title} DICE",
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Black,
-                color = Color.Black
+                color = Color.Black,
+                maxLines = 1
             )
 
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(38.dp)
                         .graphicsLayer {
                             rotationX = diceRotationX.value
                             rotationY = diceRotationY.value
@@ -954,8 +1001,8 @@ private fun PlayerDice(
 
                             cameraDistance = 8f * density
 
-                            shadowElevation = 12.dp.toPx()
-                            shape = RoundedCornerShape(9.dp)
+                            shadowElevation = 10.dp.toPx()
+                            shape = RoundedCornerShape(8.dp)
                             clip = true
                         }
                 ) {
@@ -965,17 +1012,18 @@ private fun PlayerDice(
                     )
                 }
 
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
 
                 Text(
                     if (isRolling) {
-                        "ROLLING"
+                        "ROLL"
                     } else {
                         DiceManager.getDiceLabel(game, index)
                     },
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
-                    color = Color.Black
+                    color = Color.Black,
+                    maxLines = 1
                 )
             }
         }
