@@ -1,3 +1,4 @@
+
 package com.noornabab.ludomasterpro
 
 import android.os.Bundle
@@ -329,7 +330,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.8.3",
+            "Version 1.8.4",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -578,6 +579,10 @@ private fun PlayerSetupScreen(
     }
 }
 
+// =====================================================
+// GAME SCREEN - DICE OUTSIDE THE BOARD
+// =====================================================
+
 @Composable
 private fun GameScreen(
     game: LudoGameState,
@@ -598,7 +603,7 @@ private fun GameScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(AppBackground)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -661,55 +666,42 @@ private fun GameScreen(
             )
         }
 
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
 
-        // BOARD + FOUR FIXED CORNER DICE
-        Box(
+        // TOP DICE
+        // RED LEFT, GREEN RIGHT
+        CornerDiceRow(
+            game = game,
+            colors = listOf(
+                PlayerColor.RED,
+                PlayerColor.GREEN
+            ),
+            isMoving = isMoving,
+            onRoll = onRoll
+        )
+
+        // BOARD WITHOUT DICE OVERLAY
+        LudoBoard(
+            state = game,
+            onTokenClick = onMove,
+            onTokenStepSound = onTokenStepSound,
+            onTokenExitSound = onTokenExitSound,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-        ) {
+        )
 
-            LudoBoard(
-                state = game,
-                onTokenClick = onMove,
-                onTokenStepSound = onTokenStepSound,
-                onTokenExitSound = onTokenExitSound,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-
-                // TOP: RED LEFT, GREEN RIGHT
-                CornerDiceRow(
-                    game = game,
-                    colors = listOf(
-                        PlayerColor.RED,
-                        PlayerColor.GREEN
-                    ),
-                    isMoving = isMoving,
-                    onRoll = onRoll
-                )
-
-                // BOTTOM: SKY BLUE LEFT, YELLOW RIGHT
-                CornerDiceRow(
-                    game = game,
-                    colors = listOf(
-                        PlayerColor.SKY_BLUE,
-                        PlayerColor.YELLOW
-                    ),
-                    isMoving = isMoving,
-                    onRoll = onRoll
-                )
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
+        // BOTTOM DICE
+        // SKY BLUE LEFT, YELLOW RIGHT
+        CornerDiceRow(
+            game = game,
+            colors = listOf(
+                PlayerColor.SKY_BLUE,
+                PlayerColor.YELLOW
+            ),
+            isMoving = isMoving,
+            onRoll = onRoll
+        )
 
         if (game.winner != null) {
             Text(
@@ -749,6 +741,10 @@ private fun GameScreen(
     }
 }
 
+// =====================================================
+// FIXED CORNER DICE ROW
+// =====================================================
+
 @Composable
 private fun CornerDiceRow(
     game: LudoGameState,
@@ -757,7 +753,9 @@ private fun CornerDiceRow(
     onRoll: (Int) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(76.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -769,9 +767,7 @@ private fun CornerDiceRow(
             }
 
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(80.dp),
+                modifier = Modifier.weight(1f),
                 contentAlignment = if (slot == 0) {
                     Alignment.CenterStart
                 } else {
@@ -791,6 +787,10 @@ private fun CornerDiceRow(
         }
     }
 }
+
+// =====================================================
+// PLAYER DICE
+// =====================================================
 
 @Composable
 private fun PlayerDice(
@@ -914,7 +914,7 @@ private fun PlayerDice(
 
         enabled = active && !isRolling && !isMoving,
 
-        modifier = modifier.height(80.dp),
+        modifier = modifier.height(76.dp),
 
         shape = RoundedCornerShape(14.dp),
 
@@ -981,6 +981,10 @@ private fun PlayerDice(
         }
     }
 }
+
+// =====================================================
+// DICE FACE
+// =====================================================
 
 @Composable
 private fun DiceFace(
