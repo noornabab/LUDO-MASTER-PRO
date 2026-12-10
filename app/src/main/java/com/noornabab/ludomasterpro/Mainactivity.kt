@@ -1,4 +1,3 @@
-
 package com.noornabab.ludomasterpro
 
 import android.os.Bundle
@@ -35,10 +34,8 @@ private val AppBackground = Color(0xFF101827)
 private val Gold = Color(0xFFFFD54F)
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             MaterialTheme {
                 LudoMasterProApp()
@@ -48,10 +45,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppScreen {
-    MENU,
-    SETUP,
-    GAME,
-    SETTINGS
+    MENU, SETUP, GAME, SETTINGS
 }
 
 @Composable
@@ -59,35 +53,15 @@ fun LudoMasterProApp() {
 
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    val voiceManager = remember {
-        VoiceManager(context)
-    }
-
-    val soundManager = remember {
-        GameSoundManager(context)
-    }
-
+    val voiceManager = remember { VoiceManager(context) }
+    val soundManager = remember { GameSoundManager(context) }
     val scope = rememberCoroutineScope()
 
-    var screen by remember {
-        mutableStateOf(AppScreen.MENU)
-    }
-
-    var settingsReturnScreen by remember {
-        mutableStateOf(AppScreen.MENU)
-    }
-
-    var game by remember {
-        mutableStateOf(GameEngine.resetGame())
-    }
-
-    var volume by remember {
-        mutableFloatStateOf(1f)
-    }
-
-    var isMoving by remember {
-        mutableStateOf(false)
-    }
+    var screen by remember { mutableStateOf(AppScreen.MENU) }
+    var settingsReturnScreen by remember { mutableStateOf(AppScreen.MENU) }
+    var game by remember { mutableStateOf(GameEngine.resetGame()) }
+    var volume by remember { mutableFloatStateOf(1f) }
+    var isMoving by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -97,7 +71,6 @@ fun LudoMasterProApp() {
     }
 
     BackHandler(enabled = screen != AppScreen.MENU) {
-
         screen = when (screen) {
             AppScreen.GAME -> AppScreen.MENU
             AppScreen.SETUP -> AppScreen.MENU
@@ -128,9 +101,7 @@ fun LudoMasterProApp() {
 
         val next = GameEngine.moveToken(before, tokenIndex)
 
-        if (next == before) {
-            return@move
-        }
+        if (next == before) return@move
 
         val movedToken =
             next.players[playerIndex].tokens[tokenIndex]
@@ -160,11 +131,9 @@ fun LudoMasterProApp() {
             }
 
         val winner = next.winner
-
         isMoving = true
 
         scope.launch {
-
             game = next
 
             delay(movementSteps * 140L + 180L)
@@ -190,7 +159,6 @@ fun LudoMasterProApp() {
         game.currentPlayerIndex,
         isMoving
     ) {
-
         val current = game
 
         if (current.currentDice != null && !isMoving) {
@@ -199,7 +167,6 @@ fun LudoMasterProApp() {
                 DiceManager.getAutoMoveTokenIndex(current)
 
             if (autoToken != null) {
-
                 delay(450)
 
                 if (
@@ -216,7 +183,6 @@ fun LudoMasterProApp() {
     when (screen) {
 
         AppScreen.MENU -> {
-
             MainMenuScreen(
                 onPlay = {
                     screen = AppScreen.SETUP
@@ -229,13 +195,11 @@ fun LudoMasterProApp() {
         }
 
         AppScreen.SETUP -> {
-
             PlayerSetupScreen(
                 onBack = {
                     screen = AppScreen.MENU
                 },
                 onStart = { selectedColors ->
-
                     isMoving = false
                     game = GameEngine.resetGame(selectedColors)
                     screen = AppScreen.GAME
@@ -244,13 +208,11 @@ fun LudoMasterProApp() {
         }
 
         AppScreen.GAME -> {
-
             GameScreen(
                 game = game,
                 isMoving = isMoving,
 
                 onRoll = { playerIndex ->
-
                     if (
                         !isMoving &&
                         DiceManager.isActive(game, playerIndex)
@@ -285,7 +247,6 @@ fun LudoMasterProApp() {
         }
 
         AppScreen.SETTINGS -> {
-
             SettingsScreen(
                 voiceEnabled = game.voiceEnabled,
                 soundEnabled = game.soundEnabled,
@@ -319,7 +280,6 @@ private fun MainMenuScreen(
     onPlay: () -> Unit,
     onSettings: () -> Unit
 ) {
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -369,7 +329,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.8.0",
+            "Version 1.8.3",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -382,7 +342,6 @@ private fun MenuButton(
     color: Color,
     onClick: () -> Unit
 ) {
-
     Button(
         onClick = onClick,
         modifier = Modifier
@@ -406,12 +365,10 @@ private fun PlayerSetupScreen(
     onBack: () -> Unit,
     onStart: (List<PlayerColor>) -> Unit
 ) {
-
     var playerCount by remember {
         mutableIntStateOf(4)
     }
 
-    // FIX: EnumEntries converted to a normal List.
     val colors = remember {
         PlayerColor.entries.toList()
     }
@@ -433,7 +390,6 @@ private fun PlayerSetupScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             TextButton(onClick = onBack) {
                 Text("← BACK", color = Color.White)
             }
@@ -463,14 +419,12 @@ private fun PlayerSetupScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
             listOf(2, 3, 4).forEach { count ->
 
                 val selected = playerCount == count
 
                 Button(
                     onClick = {
-
                         playerCount = count
 
                         val retained =
@@ -499,14 +453,9 @@ private fun PlayerSetupScreen(
                         }
                     )
                 ) {
-
                     Text(
                         "$count PLAYERS",
-                        color = if (selected) {
-                            Color.Black
-                        } else {
-                            Color.White
-                        },
+                        color = if (selected) Color.Black else Color.White,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -556,16 +505,12 @@ private fun PlayerSetupScreen(
                     null
                 },
                 onClick = {
-
                     if (selected) {
-
                         if (selectedColors.size > 2) {
                             selectedColors =
                                 selectedColors.filter { it != color }
                         }
-
                     } else {
-
                         if (selectedColors.size < playerCount) {
                             selectedColors =
                                 (selectedColors + color).toList()
@@ -573,14 +518,12 @@ private fun PlayerSetupScreen(
                     }
                 }
             ) {
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(15.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Box(
                         modifier = Modifier
                             .size(30.dp)
@@ -623,7 +566,6 @@ private fun PlayerSetupScreen(
                 disabledContainerColor = Color.Gray
             )
         ) {
-
             Text(
                 "START GAME",
                 color = Color.Black,
@@ -647,7 +589,6 @@ private fun GameScreen(
     onNewGame: () -> Unit,
     onSettings: () -> Unit
 ) {
-
     val currentColor = game.currentPlayer.color
 
     val specialRemaining =
@@ -666,7 +607,6 @@ private fun GameScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Text(
                 "LUDO MASTER PRO",
                 color = Gold,
@@ -687,7 +627,6 @@ private fun GameScreen(
         )
 
         if (game.consecutiveSixes > 0) {
-
             Text(
                 if (game.consecutiveSixes >= 2) {
                     "পরপর ৬: 2/2 • পরের Roll-এ ১–৫ আসবে"
@@ -705,7 +644,6 @@ private fun GameScreen(
              currentColor == PlayerColor.YELLOW) &&
             specialRemaining > 0
         ) {
-
             Text(
                 "SPECIAL DICE: $specialRemaining ROLL বাকি • ৪, ৫, ৬",
                 color = Gold,
@@ -725,38 +663,55 @@ private fun GameScreen(
 
         Spacer(Modifier.height(5.dp))
 
-        DiceRow(
-            game = game,
-            indices = listOf(0, 1),
-            isMoving = isMoving,
-            onRoll = onRoll
-        )
-
-        Spacer(Modifier.height(5.dp))
-
-        LudoBoard(
-            state = game,
-            onTokenClick = onMove,
-            onTokenStepSound = onTokenStepSound,
-            onTokenExitSound = onTokenExitSound,
+        // BOARD + FOUR FIXED CORNER DICE
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-        )
+        ) {
 
-        Spacer(Modifier.height(5.dp))
+            LudoBoard(
+                state = game,
+                onTokenClick = onMove,
+                onTokenStepSound = onTokenStepSound,
+                onTokenExitSound = onTokenExitSound,
+                modifier = Modifier.fillMaxSize()
+            )
 
-        DiceRow(
-            game = game,
-            indices = listOf(2, 3),
-            isMoving = isMoving,
-            onRoll = onRoll
-        )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+
+                // TOP: RED LEFT, GREEN RIGHT
+                CornerDiceRow(
+                    game = game,
+                    colors = listOf(
+                        PlayerColor.RED,
+                        PlayerColor.GREEN
+                    ),
+                    isMoving = isMoving,
+                    onRoll = onRoll
+                )
+
+                // BOTTOM: SKY BLUE LEFT, YELLOW RIGHT
+                CornerDiceRow(
+                    game = game,
+                    colors = listOf(
+                        PlayerColor.SKY_BLUE,
+                        PlayerColor.YELLOW
+                    ),
+                    isMoving = isMoving,
+                    onRoll = onRoll
+                )
+            }
+        }
 
         Spacer(Modifier.height(6.dp))
 
         if (game.winner != null) {
-
             Text(
                 "🏆 ${game.winner.title} WINNER! 🏆",
                 color = Gold,
@@ -769,7 +724,6 @@ private fun GameScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
             OutlinedButton(
                 onClick = onSettings,
                 modifier = Modifier.weight(1f)
@@ -796,29 +750,43 @@ private fun GameScreen(
 }
 
 @Composable
-private fun DiceRow(
+private fun CornerDiceRow(
     game: LudoGameState,
-    indices: List<Int>,
+    colors: List<PlayerColor>,
     isMoving: Boolean,
     onRoll: (Int) -> Unit
 ) {
-
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
 
-        indices.forEach { index ->
+        colors.forEachIndexed { slot, color ->
 
-            if (index < game.players.size) {
+            val playerIndex = game.players.indexOfFirst {
+                it.color == color
+            }
 
-                PlayerDice(
-                    game = game,
-                    index = index,
-                    isMoving = isMoving,
-                    modifier = Modifier.weight(1f),
-                    onRoll = onRoll
-                )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(80.dp),
+                contentAlignment = if (slot == 0) {
+                    Alignment.CenterStart
+                } else {
+                    Alignment.CenterEnd
+                }
+            ) {
+                if (playerIndex >= 0) {
+                    PlayerDice(
+                        game = game,
+                        index = playerIndex,
+                        isMoving = isMoving,
+                        modifier = Modifier.width(132.dp),
+                        onRoll = onRoll
+                    )
+                }
             }
         }
     }
@@ -832,7 +800,6 @@ private fun PlayerDice(
     modifier: Modifier,
     onRoll: (Int) -> Unit
 ) {
-
     val player = game.players[index]
     val active = DiceManager.isActive(game, index)
 
@@ -992,7 +959,6 @@ private fun PlayerDice(
                             clip = true
                         }
                 ) {
-
                     DiceFace(
                         value = diceValue,
                         modifier = Modifier.fillMaxSize()
@@ -1021,10 +987,11 @@ private fun DiceFace(
     value: Int,
     modifier: Modifier = Modifier
 ) {
-
     val dotPositions = when (value.coerceIn(1, 6)) {
 
-        1 -> listOf(0.5f to 0.5f)
+        1 -> listOf(
+            0.5f to 0.5f
+        )
 
         2 -> listOf(
             0.25f to 0.25f,
