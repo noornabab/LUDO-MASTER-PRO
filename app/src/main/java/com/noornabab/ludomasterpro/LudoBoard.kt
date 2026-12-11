@@ -119,10 +119,10 @@ fun LudoBoard(
     modifier: Modifier = Modifier
 ) {
 
-    // Fixed 16 animation slots, but initialize only the players
-    // that are actually participating. This prevents 2/3-player crashes.
-    // The key also resets animation slots when a new player selection starts.
+    // Fixed 16 animation slots.
+    // Only participating players are initialized.
     val animations = remember(state.players.map { it.color }) {
+
         List(16) { index ->
 
             val playerIndex = index / 4
@@ -177,7 +177,7 @@ fun LudoBoard(
 
             when {
 
-                // Captured token returns to its home.
+                // Captured token returns home.
                 target == -1 && current >= 0 -> {
 
                     coroutineScope {
@@ -203,17 +203,16 @@ fun LudoBoard(
 
                     animation.snapTo(-1f)
 
-                    // Restore token appearance at home.
                     alpha.snapTo(1f)
                     scale.snapTo(1f)
                 }
 
-                // Token is already at home.
+                // Token already at home.
                 target == -1 -> {
                     animation.snapTo(-1f)
                 }
 
-                // Token exits from home.
+                // Token exits home.
                 current == -1 -> {
 
                     animation.snapTo(0f)
@@ -240,7 +239,7 @@ fun LudoBoard(
                         latestStepSound()
                     }
 
-                    // Token reaches its finish position.
+                    // Finish position animation.
                     if (target == 57 && current < 57) {
 
                         finishPulse.snapTo(0f)
@@ -261,7 +260,7 @@ fun LudoBoard(
                     }
                 }
 
-                // Fallback for backward movement.
+                // Backward movement fallback.
                 target < current -> {
                     animation.snapTo(target.toFloat())
                 }
@@ -292,7 +291,8 @@ fun LudoBoard(
                     val playerIndex =
                         state.currentPlayerIndex
 
-                    val player = state.currentPlayer
+                    val player =
+                        state.currentPlayer
 
                     var selectedToken: Int? = null
                     var nearestDistance = Float.MAX_VALUE
@@ -327,9 +327,10 @@ fun LudoBoard(
 
                         val distance = dx * dx + dy * dy
 
+                        // Enlarged token touch area.
                         if (
                             distance < nearestDistance &&
-                            distance <= cell * cell * 0.65f
+                            distance <= cell * cell * 0.85f
                         ) {
                             nearestDistance = distance
                             selectedToken = index
@@ -383,6 +384,7 @@ fun LudoBoard(
 
             for (x in startX until startX + 6) {
                 for (y in startY until startY + 6) {
+
                     drawCell(
                         x,
                         y,
@@ -573,7 +575,7 @@ fun LudoBoard(
             }
         }
 
-        // Draw all 16 tokens.
+        // Draw all participating tokens.
         state.players.forEachIndexed { playerIndex, player ->
 
             player.tokens.forEach { token ->
@@ -631,42 +633,42 @@ fun LudoBoard(
                     )
                 }
 
-                // Shadow.
+                // Token shadow - enlarged.
                 drawCircle(
                     color = Color.Black.copy(
                         alpha = 0.25f * alpha
                     ),
-                    radius = cell * 0.39f * scale,
+                    radius = cell * 0.45f * scale,
                     center = Offset(
                         tokenCenter.x,
                         tokenCenter.y + 2f
                     )
                 )
 
-                // Main token.
+                // Main token - enlarged.
                 drawCircle(
                     color = player.color.color.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.34f * scale,
+                    radius = cell * 0.41f * scale,
                     center = tokenCenter
                 )
 
-                // White center.
+                // White center - enlarged.
                 drawCircle(
                     color = Color.White.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.13f * scale,
+                    radius = cell * 0.16f * scale,
                     center = tokenCenter
                 )
 
-                // Border.
+                // Token border.
                 drawCircle(
                     color = BoardLine.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.34f * scale,
+                    radius = cell * 0.41f * scale,
                     center = tokenCenter,
                     style = Stroke(1.5f)
                 )
