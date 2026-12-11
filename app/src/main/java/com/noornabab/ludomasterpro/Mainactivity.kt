@@ -330,7 +330,7 @@ private fun MainMenuScreen(
         )
 
         Text(
-            "Version 1.8.6",
+            "Version 1.8.7",
             color = Color.Gray,
             fontSize = 10.sp
         )
@@ -631,7 +631,6 @@ private fun GameScreen(
     onSettings: () -> Unit
 ) {
     val currentColor = game.currentPlayer.color
-
     val specialRemaining =
         game.specialDiceRollsRemaining[currentColor] ?: 0
 
@@ -642,8 +641,11 @@ private fun GameScreen(
             .padding(horizontal = 8.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Fixed-height header prevents the board from shifting.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -653,78 +655,88 @@ private fun GameScreen(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Black
             )
-
             TextButton(onClick = onSettings) {
                 Text("⚙ SETTINGS", color = Color.White)
             }
         }
 
-        Text(
-            game.message,
-            color = currentColor.color,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
-
-        if (game.consecutiveSixes > 0) {
-            Text(
-                if (game.consecutiveSixes >= 2) {
-                    "পরপর ৬: 2/2 • পরের Roll-এ ১–৫ আসবে"
-                } else {
-                    "পরপর ৬: 1/2"
-                },
-                color = Gold,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        if (
-            (currentColor == PlayerColor.RED ||
-                currentColor == PlayerColor.YELLOW) &&
-            specialRemaining > 0
+        // Reserve a constant status area even when a status is not visible.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                "SPECIAL DICE: $specialRemaining ROLL বাকি • ৪, ৫, ৬",
-                color = Gold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    game.message,
+                    color = currentColor.color,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+
+                when {
+                    isMoving -> Text(
+                        "গুটি চলছে...",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    game.consecutiveSixes >= 2 -> Text(
+                        "পরপর ৬: 2/2 • পরের Roll-এ ১–৫ আসবে",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    game.consecutiveSixes == 1 -> Text(
+                        "পরপর ৬: 1/2",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    (currentColor == PlayerColor.RED ||
+                        currentColor == PlayerColor.YELLOW) &&
+                        specialRemaining > 0 -> Text(
+                        "SPECIAL DICE: $specialRemaining ROLL বাকি • ৪, ৫, ৬",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            }
         }
 
-        if (isMoving) {
-            Text(
-                "গুটি চলছে...",
-                color = Gold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        // Board remains square and centered in the available game area.
+        // The available board area has fixed top and bottom boundaries.
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            val boardSize = minOf(maxWidth, maxHeight)
-            val diceSize = 48.dp
+            val diceSize = 42.dp
+            val boardSize = minOf(
+                maxWidth - (diceSize * 2),
+                maxHeight - (diceSize * 2)
+            ).coerceAtLeast(120.dp)
+            val layoutSize = boardSize + diceSize * 2
 
             Box(
-                modifier = Modifier.size(boardSize),
+                modifier = Modifier.size(layoutSize),
                 contentAlignment = Alignment.Center
             ) {
+                // Board is a fixed square and does not remeasure on dice state changes.
                 LudoBoard(
                     state = game,
                     onTokenClick = onMove,
                     onTokenStepSound = onTokenStepSound,
                     onTokenExitSound = onTokenExitSound,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.size(boardSize)
                 )
 
-                // RED: top-left home area
                 val redIndex = game.players.indexOfFirst {
                     it.color == PlayerColor.RED
                 }
@@ -735,16 +747,11 @@ private fun GameScreen(
                         isMoving = isMoving,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .offset(
-                                x = boardSize * 0.23333334f - diceSize / 2,
-                                y = boardSize * 0.23333334f - diceSize / 2
-                            )
                             .size(diceSize),
                         onRoll = onRoll
                     )
                 }
 
-                // GREEN: top-right home area
                 val greenIndex = game.players.indexOfFirst {
                     it.color == PlayerColor.GREEN
                 }
@@ -754,17 +761,12 @@ private fun GameScreen(
                         index = greenIndex,
                         isMoving = isMoving,
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(
-                                x = boardSize * 0.76666665f - diceSize / 2,
-                                y = boardSize * 0.23333334f - diceSize / 2
-                            )
+                            .align(Alignment.TopEnd)
                             .size(diceSize),
                         onRoll = onRoll
                     )
                 }
 
-                // SKY BLUE: bottom-left home area
                 val blueIndex = game.players.indexOfFirst {
                     it.color == PlayerColor.SKY_BLUE
                 }
@@ -774,17 +776,12 @@ private fun GameScreen(
                         index = blueIndex,
                         isMoving = isMoving,
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(
-                                x = boardSize * 0.23333334f - diceSize / 2,
-                                y = boardSize * 0.76666665f - diceSize / 2
-                            )
+                            .align(Alignment.BottomStart)
                             .size(diceSize),
                         onRoll = onRoll
                     )
                 }
 
-                // YELLOW: bottom-right home area
                 val yellowIndex = game.players.indexOfFirst {
                     it.color == PlayerColor.YELLOW
                 }
@@ -794,11 +791,7 @@ private fun GameScreen(
                         index = yellowIndex,
                         isMoving = isMoving,
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(
-                                x = boardSize * 0.76666665f - diceSize / 2,
-                                y = boardSize * 0.76666665f - diceSize / 2
-                            )
+                            .align(Alignment.BottomEnd)
                             .size(diceSize),
                         onRoll = onRoll
                     )
@@ -806,17 +799,27 @@ private fun GameScreen(
             }
         }
 
-        if (game.winner != null) {
-            Text(
-                "🏆 ${game.winner.title} WINNER! 🏆",
-                color = Gold,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black
-            )
+        // Fixed-height winner area also prevents vertical layout changes.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (game.winner != null) {
+                Text(
+                    "🏆 ${game.winner.title} WINNER! 🏆",
+                    color = Gold,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
@@ -845,8 +848,7 @@ private fun GameScreen(
 }
 
 // =====================================================
-// PLAYER DICE
-// FOUR FIXED CORNERS - NO EXTRA LABELS
+// PLAYER DICE - OUTSIDE FOUR BOARD CORNERS
 // =====================================================
 
 @Composable
@@ -861,101 +863,48 @@ private fun PlayerDice(
     val active = DiceManager.isActive(game, index)
     val scope = rememberCoroutineScope()
 
-    var isRolling by remember {
-        mutableStateOf(false)
-    }
+    var isRolling by remember { mutableStateOf(false) }
+    var rollingFace by remember { mutableIntStateOf(1) }
 
-    var rollingFace by remember {
-        mutableIntStateOf(1)
-    }
+    val diceRotationX = remember { Animatable(0f) }
+    val diceRotationY = remember { Animatable(0f) }
+    val diceScale = remember { Animatable(1f) }
 
-    val diceRotationX = remember {
-        Animatable(0f)
-    }
-
-    val diceRotationY = remember {
-        Animatable(0f)
-    }
-
-    val diceScale = remember {
-        Animatable(1f)
-    }
-
-    val diceValue = if (isRolling) {
-        rollingFace
-    } else {
-        player.lastDice ?: 1
-    }
+    val diceValue = if (isRolling) rollingFace else player.lastDice ?: 1
 
     Button(
         onClick = {
-            if (!active || isRolling || isMoving) {
-                return@Button
-            }
+            if (!active || isRolling || isMoving) return@Button
 
             scope.launch {
                 isRolling = true
                 onRoll(index)
 
-                diceScale.animateTo(
-                    targetValue = 0.82f,
-                    animationSpec = tween(45)
-                )
+                diceScale.animateTo(0.86f, tween(45))
 
-                // Fast dice animation: 8 frames, about 240 ms.
                 repeat(8) {
                     rollingFace = Random.nextInt(1, 7)
-
                     coroutineScope {
                         launch {
                             diceRotationX.animateTo(
-                                targetValue = diceRotationX.value + 90f,
-                                animationSpec = tween(
-                                    durationMillis = 30,
-                                    easing = LinearEasing
-                                )
+                                diceRotationX.value + 90f,
+                                tween(30, easing = LinearEasing)
                             )
                         }
-
                         launch {
                             diceRotationY.animateTo(
-                                targetValue = diceRotationY.value + 90f,
-                                animationSpec = tween(
-                                    durationMillis = 30,
-                                    easing = LinearEasing
-                                )
+                                diceRotationY.value + 90f,
+                                tween(30, easing = LinearEasing)
                             )
                         }
                     }
                 }
 
                 isRolling = false
-
-                diceScale.animateTo(
-                    targetValue = 1.08f,
-                    animationSpec = tween(
-                        durationMillis = 55,
-                        easing = FastOutSlowInEasing
-                    )
-                )
-
-                diceScale.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = 65,
-                        easing = FastOutSlowInEasing
-                    )
-                )
-
-                diceRotationX.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(90)
-                )
-
-                diceRotationY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(90)
-                )
+                diceScale.animateTo(1.08f, tween(55))
+                diceScale.animateTo(1f, tween(65))
+                diceRotationX.animateTo(0f, tween(90))
+                diceRotationY.animateTo(0f, tween(90))
             }
         },
         enabled = active && !isRolling && !isMoving,
