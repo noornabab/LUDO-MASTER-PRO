@@ -638,7 +638,7 @@ fun LudoBoard(
                     color = Color.Black.copy(
                         alpha = 0.25f * alpha
                     ),
-                    radius = cell * 0.45f * scale,
+                    radius = cell * 0.49f * scale,
                     center = Offset(
                         tokenCenter.x,
                         tokenCenter.y + 2f
@@ -650,7 +650,7 @@ fun LudoBoard(
                     color = player.color.color.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.41f * scale,
+                    radius = cell * 0.46f * scale,
                     center = tokenCenter
                 )
 
@@ -659,7 +659,7 @@ fun LudoBoard(
                     color = Color.White.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.16f * scale,
+                    radius = cell * 0.18f * scale,
                     center = tokenCenter
                 )
 
@@ -668,7 +668,7 @@ fun LudoBoard(
                     color = BoardLine.copy(
                         alpha = alpha
                     ),
-                    radius = cell * 0.41f * scale,
+                    radius = cell * 0.46f * scale,
                     center = tokenCenter,
                     style = Stroke(1.5f)
                 )
